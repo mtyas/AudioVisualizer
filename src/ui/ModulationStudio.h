@@ -782,7 +782,11 @@ private:
                 {
                     const int idx = rowIndex;
                     engine.performUndoable ("Remove Mod Route", [this, idx] { engine.modulation.removeRoute (idx); });
-                    juce::MessageManager::callAsync ([&o = owner] { o.rebuildRows(); });
+                    juce::MessageManager::callAsync ([safeOwner = juce::Component::SafePointer<MatrixContent> (&owner)]
+                    {
+                        if (safeOwner != nullptr) // the window may have been closed in the meantime
+                            safeOwner->rebuildRows();
+                    });
                 };
 
                 syncFromRoute();
