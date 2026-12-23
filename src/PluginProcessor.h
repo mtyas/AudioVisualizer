@@ -1,4 +1,5 @@
 #pragma once
+#include "MacroParameters.h"
 #include "core/Engine.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 
@@ -29,6 +30,7 @@ public:
     void setStateInformation (const void*, int) override;
 
     Engine engine;
+    MacroParameters macros { *this, engine.modulation };
 
 private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (AVProcessor)

@@ -79,3 +79,8 @@ target_link_libraries(AudioVisualizer PRIVATE
     juce::juce_recommended_config_flags
     juce::juce_recommended_lto_flags
     juce::juce_recommended_warning_flags)
+
+# Host automation test: cmake --build build --target AudioVisualizerTests
+add_executable(AudioVisualizerTests EXCLUDE_FROM_ALL tests/HostAutomationTests.cpp)
+target_include_directories(AudioVisualizerTests PRIVATE src)
+target_link_libraries(AudioVisualizerTests PRIVATE AudioVisualizer juce::juce_audio_utils juce::juce_opengl juce::juce_dsp juce::juce_video)

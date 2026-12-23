@@ -172,8 +172,14 @@ AVEditor::AVEditor (AVProcessor& p)
         s.setTooltip ("Macro " + juce::String (i + 1) + ": " + kMacroTip);
         s.onValueChange = [this, i]
         {
-            engine.modulation.macros[(size_t) i].store ((float) macroSliders[i].getValue(), std::memory_order_relaxed);
+            auto& macro = proc.macros[i];
+            const bool dragging = macroSliders[i].isMouseButtonDown();
+            if (! dragging) macro.beginChangeGesture(); // mouse wheel, double-click
+            macro.setValueNotifyingHost ((float) macroSliders[i].getValue());
+            if (! dragging) macro.endChangeGesture();
         };
+        s.onDragStart = [this, i] { proc.macros[i].beginChangeGesture(); };
+        s.onDragEnd   = [this, i] { proc.macros[i].endChangeGesture(); };
         addAndMakeVisible (s);
     }
 
@@ -409,14 +415,15 @@ void AVEditor::timerCallback()
     if (pinBtn.getToggleState() != engine.outputPinned.load())
         pinBtn.setToggleState (engine.outputPinned.load(), juce::dontSendNotification); // changed with T in the output window
 
+    for (int i = 0; i < 8; ++i) // follows host automation too
+        if (! macroSliders[i].isMouseButtonDown())
+            macroSliders[i].setValue (engine.modulation.macros[(size_t) i].load(), juce::dontSendNotification);
+
     const int curRev = engine.uiRevision.load();
     if (curRev != seenUiRev)
     {
         seenUiRev = curRev;
         rebuildPresetCombo();
-        for (int i = 0; i < 8; ++i)
-            if (! macroSliders[i].isMouseButtonDown())
-                macroSliders[i].setValue (engine.modulation.macros[(size_t) i].load(), juce::dontSendNotification);
         layersPanel.syncAll();
         effectsPanel.syncAll();
         graphPanel.syncAll();

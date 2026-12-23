@@ -65,7 +65,7 @@ Then rescan plugins in your DAW. The plugin is called **AudioVisualizer** (vendo
 | **Top bar** | Undo / Redo · preset picker (`<` `>` Save… Init) · **search** (`Ctrl+F`) · **Always on top** · **Open Output** · **Fullscreen** · **`?`** quick tour |
 | **Left rail: Workflow** | The five pages, in the order you'd normally use them |
 | **Left rail: Input levels** | Live spectrum of what the plugin hears, plus a dot that flashes on transients |
-| **Left rail: Macros** | Eight free knobs (M1–M8). Use them as modulation sources, or map them in your DAW |
+| **Left rail: Macros** | Eight free knobs (M1–M8). Use them as modulation sources, or automate them in your DAW, where they appear as *Macro 1* to *Macro 8* |
 | **Left rail: About & support** | Credits and links (also opens when you click the logo) |
 | **Status bar** | What just happened, plus tempo, MIDI, camera and frame-rate indicators |
 

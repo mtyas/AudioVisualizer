@@ -73,6 +73,7 @@ void AVProcessor::setStateInformation (const void* data, int size)
 {
     const auto v = juce::JSON::parse (juce::String::fromUTF8 (static_cast<const char*> (data), size));
     engine.loadFullState (v);
+    macros.hostHasLoadedState();
 }
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new AVProcessor(); }
