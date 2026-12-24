@@ -62,7 +62,7 @@ Then rescan plugins in your DAW. The plugin is called **AudioVisualizer** (vendo
 
 | Area | What it does |
 |---|---|
-| **Top bar** | Undo / Redo · preset picker (`<` `>` Save… Init) · **search** (`Ctrl+F`) · **Always on top** · **Open Output** · **Fullscreen** · **`?`** quick tour |
+| **Top bar** | Undo / Redo · preset picker (`<` `>` Save… Init) · **search** (`Ctrl+F`) · **Always on top** · **Open Output** · **Fullscreen** · **Export…** makes a video file · **`?`** quick tour |
 | **Left rail: Workflow** | The five pages, in the order you'd normally use them |
 | **Left rail: Input levels** | Live spectrum of what the plugin hears, plus a dot that flashes on transients |
 | **Left rail: Macros** | Eight free knobs (M1–M8). Use them as modulation sources, or automate them in your DAW, where they appear as *Macro 1* to *Macro 8* |
@@ -89,6 +89,24 @@ Click **Open Output** to see the visuals in their own window.
 | **Mouse** | Position and button become modulation sources: `mouse.x`, `mouse.y`, `mouse.down` |
 
 You can drag the window to a second monitor or a projector and go fullscreen there.
+
+### Exporting a video
+
+Click **Export…** to turn a look into a video file. It is made frame by frame, so it is perfectly smooth at any size, however fast your computer is, and exporting the same thing twice gives the same video.
+
+1. **Sound:** either press **Record** and play your song in the DAW (up to 10 minutes; the sound, sidechains, MIDI, song position and macro automation are all kept), or choose an audio file and its tempo.
+2. **Size:** Full HD, 4K, 1440p, 720p, vertical, square or portrait, at 24 to 60 frames per second.
+3. **Format:**
+
+| Format | Good for | Transparent |
+|---|---|---|
+| **MP4 (H.264 / HEVC)** | Uploading and sharing (macOS only) | |
+| **QuickTime (ProRes 422 HQ / 4444)** | Video editing (macOS only) | 4444 |
+| **PNG images + WAV** | Video editing, on every system | ✓ |
+
+**Transparent** leaves the empty parts of the picture see-through, to lay the visuals over other footage. Layers that fill the whole picture (gradients, most shaders) in the *Alpha* blend mode leave nothing empty; in *Add* and *Screen*, black counts as empty.
+
+The look is taken as it is when you start the export, and you can keep working while it runs, but keep the export window open. The webcam, the recorded webcam loop and mouse movements can't be included.
 
 ## 5. Compose: layers
 
@@ -259,6 +277,7 @@ For behaviour the matrix can't express. Drag from a node's output dot to another
 - **42 factory presets** in categories (3D & Geometry, Shaders & 2D, Webcam & Interactive, Live Looper & Glitch, Text & VJ, Chaos & Generative, MIDI Performance). Search by name or tag.
 - **Save…** stores your own preset (name, category, tags, description) in `Documents/AudioVisualizer/Presets` as `.avpreset`.
 - **Export / Import** a single preset file to share it.
+- **MIDI program changes pick presets** (off by default, saved with your project): switch looks at exact places in your song. Program 1 is the first preset in the full list; your own come after the factory ones and show their number.
 - A preset stores **everything**: layers and their kinds, settings, text and fonts, effects, modulation, node graph and shader code.
 
 ![All presets](img/all_presets.jpg)
@@ -277,7 +296,7 @@ Camera capture works on **Windows and macOS**. (JUCE has no camera support on Li
 
 ### Video files
 
-Load a video or image from the Video & Loop layer. Videos are decoded in the background and cached for instant scrubbing, reverse and beat stutter. **Windows decodes video files** (Media Foundation); on **macOS and Linux only still images load**.
+Load a video or image from the Video & Loop layer. Videos are decoded in the background and cached for instant scrubbing, reverse and beat stutter. The first 180 frames are used. Video files work on **Windows and macOS**; on **Linux only still images load**.
 
 ### Live loop
 

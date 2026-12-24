@@ -73,6 +73,26 @@ public:
     void setStatus (const juce::String& s) { const juce::ScopedLock l (lock); status = s; }
     juce::String getStatus() const { const juce::ScopedLock l (lock); return status; }
 
+    // Song position from the host (audio thread) or the video export
+    void setHost (float bpm, double ppq, bool playing) noexcept
+    {
+        bus.set (sBpm, bpm);
+        bus.set (sBeat, (float) (ppq - std::floor (ppq)));
+        bus.set (sPlaying, playing ? 1.0f : 0.0f);
+        modulation.hostPpq = playing ? ppq : -1.0;
+    }
+
+    // Presets picked by MIDI program changes, if wanted: program 1 is the first preset in the list
+    std::atomic<bool> programChanges { false };
+    std::atomic<int> requestedPreset { -1 };
+    void readProgramChanges (const juce::MidiBuffer& messages) noexcept
+    {
+        if (programChanges.load (std::memory_order_relaxed))
+            for (const auto m : messages)
+                if (m.numBytes == 2 && (m.data[0] & 0xf0) == 0xc0)
+                    requestedPreset = m.data[1];
+    }
+
     // Full state snapshot for presets, DAW state saving, and Undo/Redo
     juce::var saveFullState() const
     {

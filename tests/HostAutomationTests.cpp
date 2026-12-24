@@ -1,5 +1,6 @@
 // Checks that a host can automate the macros. Prints one line per check; returns 1 if any fail.
 #include "../src/PluginProcessor.h"
+#include "VideoExportTests.h"
 #include <iostream>
 
 static int failures = 0;
@@ -17,9 +18,20 @@ struct FakeHost final : juce::AudioProcessorListener
     float lastValue = 0.0f;
 };
 
-int main()
+int main (int argc, char** argv)
 {
     const juce::ScopedJuceInitialiser_GUI juceRuntime;
+    VideoExportTests video { [] (bool ok, const char* what) { check (ok, what); } };
+    const juce::String mode (argc == 3 ? argv[1] : "");
+    if (mode == "--export-images" || mode == "--export-videos")
+    {
+        const juce::File folder (juce::String::fromUTF8 (argv[2]));
+        if (mode == "--export-images") video.testImages (folder);
+        else                           video.testVideos (folder);
+        std::cout << (failures == 0 ? "ALL PASSED" : "SOME FAILED") << std::endl;
+        return failures == 0 ? 0 : 1;
+    }
+    video.testRecorder();
     AVProcessor plugin;
     FakeHost host;
     plugin.addListener (&host);

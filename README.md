@@ -80,6 +80,7 @@ flowchart LR
 
   ![Layers and fonts](docs/img/ui_layers_text.png)
 
+- 🎥 **Video export** with sound, up to 4K, vertical or square, frame-perfect and optionally transparent
 - 📹 **Webcam as a direct source** for the Video layer, or record it into a loop that follows the host tempo
 - 🎚️ **Modulate anything:** right-click any slider and pick a source. There are **100+ sources**: audio levels and spectrum bands, kick / snare / hat triggers, MIDI (including aftertouch and mod wheel), tempo clocks, noise, LFOs, chaos attractors, sequencers, webcam hand / head tracking, mouse position…
 - 🔍 **Find any setting** with `Ctrl+F`, undo / redo everything, tooltips everywhere
@@ -110,7 +111,7 @@ Get the latest build from the **[Releases page](../../releases/latest)**.
 
 > **macOS:** the build is not signed or notarized. Run `xattr -dr com.apple.quarantine <file>` once, or right-click → Open.
 >
-> **Platform notes:** video *file* playback uses Windows Media Foundation, so on macOS and Linux only still images load. Webcam capture works on Windows and macOS (JUCE has no camera support on Linux).
+> **Platform notes:** video *files* load on Windows and macOS; on Linux only still images do. Exporting MP4 and QuickTime needs macOS; PNG images with a WAV work everywhere. Webcam capture works on Windows and macOS (JUCE has no camera support on Linux).
 
 The **[manual](docs/MANUAL.md)** covers installing, every page and every layer type.
 

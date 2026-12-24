@@ -523,6 +523,7 @@ void Renderer::openGLContextClosing()
     for (auto& f : canvas) f.release();
     for (auto& f : feedback) f.release();
     for (auto& f : bloom) f.release();
+    output.release();
     for (auto& m : meshes) m.release();
     if (vao != 0) glDeleteVertexArrays (1, &vao);
     vao = 0;
@@ -665,8 +666,21 @@ void Renderer::resize (int w, int h)
     canvas[1].create (w, h, false);
     feedback[0].create (w, h, false);
     feedback[1].create (w, h, false);
-    bloom[0].create (juce::jmax (1, w / 2), juce::jmax (1, h / 2), false);
-    bloom[1].create (juce::jmax (1, w / 2), juce::jmax (1, h / 2), false);
+    // The blur has a fixed width in pixels. A video is often far larger than the window the look was made in,
+    // so its glow is made at the size of a 1080p picture to stay as wide as it was.
+    const int shorter = juce::jmin (w, h);
+    const double bloomScale = offlineW > 0 ? juce::jmin (0.5, 540.0 / shorter) : 0.5;
+    for (auto& b : bloom)
+        b.create (juce::jmax (1, (int) (w * bloomScale)), juce::jmax (1, (int) (h * bloomScale)), false);
+    if (offlineW > 0)
+        output.create (w, h, false);
+    if (keepAlpha)
+        for (auto& f : feedback)
+        {
+            f.bind();
+            glClearColor (0, 0, 0, 0);
+            glClear (GL_COLOR_BUFFER_BIT);
+        }
     fbCur = 0;
 }
 
@@ -787,6 +801,30 @@ void Renderer::updateCameraAndVideo (float dt, float speed, float inPt, float ou
     }
 }
 
+void Renderer::readOutput (uint8_t* bgra) const
+{
+    output.bind();
+    glPixelStorei (GL_PACK_ALIGNMENT, 4);
+    glReadPixels (0, 0, output.w, output.h, GL_BGRA, GL_UNSIGNED_INT_8_8_8_8_REV, bgra);
+}
+
+void Renderer::drawOutput (int x, int y, int w, int h)
+{
+    glBindFramebuffer (GL_FRAMEBUFFER, (GLuint) context.getFrameBufferID());
+    glViewport (x, y, w, h);
+    glClearColor (0, 0, 0, 1);
+    glClear (GL_COLOR_BUFFER_BIT);
+    if (output.tex == 0 || ! blitProg)
+        return;
+    const double s = juce::jmin ((double) w / output.w, (double) h / output.h);
+    const int dw = juce::jmax (1, (int) (output.w * s)), dh = juce::jmax (1, (int) (output.h * s));
+    glViewport (x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
+    blitProg->use();
+    blitProg->setUniform ("uTex", 0);
+    bindTex (0, output.tex);
+    drawFullscreen();
+}
+
 void Renderer::drawFullscreen()
 {
     glDrawArrays (GL_TRIANGLES, 0, 3);
@@ -794,14 +832,15 @@ void Renderer::drawFullscreen()
 
 void Renderer::renderOpenGL()
 {
+    const bool offline = offlineW > 0;
     GLint vp[4];
     glGetIntegerv (GL_VIEWPORT, vp);
-    const int W = juce::jmax (1, vp[2]), H = juce::jmax (1, vp[3]);
+    const int W = offline ? offlineW : juce::jmax (1, vp[2]), H = offline ? offlineH : juce::jmax (1, vp[3]);
     if (W != width || H != height)
         resize (W, H);
 
     const double now = juce::Time::getMillisecondCounterHiRes() * 0.001;
-    const float dt = (float) juce::jlimit (0.0005, 0.1, now - lastTime);
+    const float dt = offline ? (float) offlineDt : (float) juce::jlimit (0.0005, 0.1, now - lastTime);
     animTime += (double) dt * (double) juce::jmax (0.0f, P ("global.speed"));
     const float t = (float) animTime;
     lastTime = now;
@@ -832,7 +871,8 @@ void Renderer::renderOpenGL()
     // Clear compositing canvas[0]
     int curCanvas = 0;
     canvas[0].bind();
-    glClearColor (0.01f, 0.01f, 0.018f, 1.0f);
+    if (keepAlpha) glClearColor (0.0f, 0.0f, 0.0f, 0.0f);
+    else           glClearColor (0.01f, 0.01f, 0.018f, 1.0f);
     glClear (GL_COLOR_BUFFER_BIT);
 
     // Refresh cached per-layer parameter prefixes when layers were added or removed
@@ -1138,8 +1178,13 @@ void Renderer::renderOpenGL()
     }
 
     // ---- Final Master Grading & Composite ----
-    glBindFramebuffer (GL_FRAMEBUFFER, (GLuint) context.getFrameBufferID());
-    glViewport (0, 0, W, H);
+    if (offline)
+        output.bind();
+    else
+    {
+        glBindFramebuffer (GL_FRAMEBUFFER, (GLuint) context.getFrameBufferID());
+        glViewport (0, 0, W, H);
+    }
     if (compProg)
     {
         compProg->use();

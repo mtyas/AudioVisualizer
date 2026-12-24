@@ -1,9 +1,10 @@
 #pragma once
 #include "MacroParameters.h"
 #include "core/Engine.h"
+#include "export/Performance.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 
-class AVProcessor final : public juce::AudioProcessor
+class AVProcessor final : public juce::AudioProcessor, private juce::Timer
 {
 public:
     AVProcessor();
@@ -31,7 +32,13 @@ public:
 
     Engine engine;
     MacroParameters macros { *this, engine.modulation };
+    PerformanceRecorder recorder; // for video export
+    void startRecording();
+    void showExportWindow();
 
 private:
+    void timerCallback() override;
+    std::unique_ptr<juce::Component> exportWindow; // here rather than in the editor, so an export survives closing the plugin's window
+
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (AVProcessor)
 };

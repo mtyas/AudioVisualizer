@@ -65,7 +65,7 @@ AVEditor::AVEditor (AVProcessor& p)
 
     // ---- Top bar ----
     for (auto* b : { &undoBtn, &redoBtn, &prevPresetBtn, &nextPresetBtn, &saveBtn, &initBtn,
-                     &pinBtn, &openOutBtn, &fullscreenBtn, &helpBtn, &aboutBtn })
+                     &pinBtn, &openOutBtn, &fullscreenBtn, &exportBtn, &helpBtn, &aboutBtn })
         addAndMakeVisible (b);
     aboutBtn.setTooltip ("About AudioVisualizer by mtyas: website, Ko-fi, source code and credits");
     aboutBtn.onClick = [this] { showAbout(); };
@@ -81,6 +81,7 @@ AVEditor::AVEditor (AVProcessor& p)
     openOutBtn.setTooltip ("Open the visuals in their own window");
     fullscreenBtn.setTooltip ("Toggle fullscreen for the output window (F11)");
     pinBtn.setTooltip ("Keep the output window above all other windows, including your DAW (press T in the output window)");
+    exportBtn.setTooltip ("Make a video file: any size, perfectly smooth, with sound, and transparent if you like");
     helpBtn.setTooltip ("How AudioVisualizer works");
 
     undoBtn.onClick = [this] { if (engine.undoManager.canUndo()) engine.undoManager.undo(); };
@@ -128,6 +129,7 @@ AVEditor::AVEditor (AVProcessor& p)
         output->setVisible (true);
         output->toggleFullscreen();
     };
+    exportBtn.onClick = [this] { proc.showExportWindow(); };
     helpBtn.onClick = [this]
     {
         juce::CallOutBox::launchAsynchronously (std::make_unique<HelpContent>(), helpBtn.getScreenBounds(), nullptr);
@@ -195,7 +197,7 @@ AVEditor::AVEditor (AVProcessor& p)
     addChildComponent (searchResults); // last child => drawn above the pages
 
     selectPage (Compose);
-    setSize (1240, 780);
+    setSize (1300, 780);
     lastEditorTickTime = juce::Time::getMillisecondCounterHiRes() * 0.001;
     startTimerHz (30);
 }
@@ -301,6 +303,8 @@ void AVEditor::buildSearchIndex()
     page ("Audio input, source & filter", "Animate", Animate, 4, "sidechain mid side left right filter cutoff attack release transient sensitivity");
     page ("Node graph", "Patch", Patch, -1, "nodes patch script wasm remap smooth math");
     page ("Presets & saving", "Library", Library, -1, "preset save load import export browse factory user");
+    page ("MIDI program changes pick presets", "Library", Library, -1, "scenes switch automate midi program change");
+    page ("Export video", "Top bar", numPages, -1, "render video file mp4 prores transparent alpha 4k vertical record movie");
 }
 
 void AVEditor::updateSearch()
@@ -352,6 +356,8 @@ void AVEditor::pickSearchResult (const SearchEntry& e)
     if (e.paramId.isEmpty() && e.tab < 0)
         return;
     closeSearch();
+    if (e.tab == numPages)
+        return proc.showExportWindow();
     if (e.paramId.isNotEmpty())
     {
         const bool isPost = e.paramId.startsWith ("post.") || e.paramId.startsWith ("global.");
@@ -591,8 +597,8 @@ void AVEditor::resized()
 
     prevPresetBtn.setBounds (row.removeFromLeft (28));
     row.removeFromLeft (3);
-    // Right-hand group (364) + the rest of the left group (~190) + at least 190 for search are reserved first.
-    const int comboW = juce::jlimit (150, 280, row.getWidth() - 744);
+    // Right-hand group (414) + the rest of the left group (~190) + at least 190 for search are reserved first.
+    const int comboW = juce::jlimit (150, 280, row.getWidth() - 794);
     presetCombo.setBounds (row.removeFromLeft (comboW));
     row.removeFromLeft (3);
     nextPresetBtn.setBounds (row.removeFromLeft (28));
@@ -605,11 +611,13 @@ void AVEditor::resized()
     // Right-hand output group, laid out from the right edge
     helpBtn.setBounds (row.removeFromRight (32));
     row.removeFromRight (10);
-    fullscreenBtn.setBounds (row.removeFromRight (90));
+    exportBtn.setBounds (row.removeFromRight (72));
     row.removeFromRight (4);
-    openOutBtn.setBounds (row.removeFromRight (100));
+    fullscreenBtn.setBounds (row.removeFromRight (82));
     row.removeFromRight (4);
-    pinBtn.setBounds (row.removeFromRight (110));
+    openOutBtn.setBounds (row.removeFromRight (92));
+    row.removeFromRight (4);
+    pinBtn.setBounds (row.removeFromRight (100));
     row.removeFromRight (14);
 
     searchBox.setBounds (row);

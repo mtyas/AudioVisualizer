@@ -59,7 +59,14 @@ target_sources(AudioVisualizer PRIVATE
     src/modulation/ModulationSystem.cpp
     src/presets/PresetManager.cpp
     src/render/Renderer.cpp
-    src/render/GltfLoader.cpp)
+    src/render/GltfLoader.cpp
+    src/export/VideoExporter.cpp)
+if(APPLE)
+    # Objective-C++ stays a part of CXX here: enabled as a language of its own it would not get JUCE's hidden
+    # symbols, and the plugin would clash with other JUCE plugins and hosts
+    target_sources(AudioVisualizer PRIVATE src/export/VideoWriterMac.mm src/video/VideoDecoderMac.mm)
+    target_link_libraries(AudioVisualizer PRIVATE "-framework AVFoundation" "-framework CoreMedia" "-framework CoreVideo")
+endif()
 
 target_include_directories(AudioVisualizer PRIVATE src)
 target_include_directories(AudioVisualizer SYSTEM PRIVATE ${tinygltf_SOURCE_DIR})
