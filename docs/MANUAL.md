@@ -62,10 +62,10 @@ Then rescan plugins in your DAW. The plugin is called **AudioVisualizer** (vendo
 
 | Area | What it does |
 |---|---|
-| **Top bar** | Undo / Redo · preset picker (`<` `>` Save… Init) · **search** (`Ctrl+F`) · **Always on top** · **Open Output** · **Fullscreen** · **`?`** quick tour |
+| **Top bar** | Undo / Redo · preset picker (`<` `>` Save… Init) · **search** (`Ctrl+F`) · **Always on top** · **Open Output** · **Fullscreen** · **Export…** makes a video file · **`?`** quick tour |
 | **Left rail: Workflow** | The five pages, in the order you'd normally use them |
 | **Left rail: Input levels** | Live spectrum of what the plugin hears, plus a dot that flashes on transients |
-| **Left rail: Macros** | Eight free knobs (M1–M8). Use them as modulation sources, or map them in your DAW |
+| **Left rail: Macros** | Eight free knobs (M1–M8). Use them as modulation sources, or automate them in your DAW, where they appear as *Macro 1* to *Macro 8* |
 | **Left rail: About & support** | Credits and links (also opens when you click the logo) |
 | **Status bar** | What just happened, plus tempo, MIDI, camera and frame-rate indicators |
 
@@ -89,6 +89,24 @@ Click **Open Output** to see the visuals in their own window.
 | **Mouse** | Position and button become modulation sources: `mouse.x`, `mouse.y`, `mouse.down` |
 
 You can drag the window to a second monitor or a projector and go fullscreen there.
+
+### Exporting a video
+
+Click **Export…** to turn a look into a video file. It is made frame by frame, so it is perfectly smooth at any size, however fast your computer is, and exporting the same thing twice gives the same video.
+
+1. **Sound:** either press **Record** and play your song in the DAW (up to 10 minutes; the sound, sidechains, MIDI, song position and macro automation are all kept), or choose an audio file and its tempo.
+2. **Size:** Full HD, 4K, 1440p, 720p, vertical, square or portrait, at 24 to 60 frames per second.
+3. **Format:**
+
+| Format | Good for | Transparent |
+|---|---|---|
+| **MP4 (H.264 / HEVC)** | Uploading and sharing (macOS only) | |
+| **QuickTime (ProRes 422 HQ / 4444)** | Video editing (macOS only) | 4444 |
+| **PNG images + WAV** | Video editing, on every system | ✓ |
+
+**Transparent** leaves the empty parts of the picture see-through, to lay the visuals over other footage. Layers that fill the whole picture (gradients, most shaders) in the *Alpha* blend mode leave nothing empty; in *Add* and *Screen*, black counts as empty.
+
+The look is taken as it is when you start the export, and you can keep working while it runs, but keep the export window open. The webcam, the recorded webcam loop and mouse movements can't be included.
 
 ## 5. Compose: layers
 
@@ -210,6 +228,9 @@ Only settings from layers that exist are offered as destinations.
 | **Audio analysis** | `audio.rms`, `peak`, `env`, `transient`, `centroid`, `flux`, `mid`, `side`, `width`, `left`, `right`, `correlation`, `noisiness`, `rolloff`, `bass`, `subBass`, `presence`… |
 | **Drum triggers** | `audio.kick`, `audio.snare`, `audio.hat`, `audio.peakHold` |
 | **Spectrum bands** | `band.0` … `band.15` |
+| **Beat heard in the sound** | `beat.phase` (rises over each beat), `beat.pulse` (flashes on it), `beat.bpm`, `beat.confidence` |
+| **Key heard in the sound** | `key.tonic` (C = 0 up to B = 11/12: lovely on a hue), `key.minor` (0 or 1), `key.confidence` |
+| **Notes heard in the sound** | `chroma.C` … `chroma.B`: how strongly each note sounds right now, in any octave |
 | **Envelopes** | `env.1` … `env.4` |
 | **LFOs** | `lfo.1` … `lfo.4` |
 | **Chaos** | `chaos.lorenzX/Y/Z`, `rossler`, `duffing`, `drift1/2` |
@@ -221,6 +242,7 @@ Only settings from layers that exist are offered as destinations.
 | **Host** | `host.bpm`, `host.beat`, `host.playing` |
 | **Webcam** | `cam.motion`, `cam.x/y`, `pose.headX/Y`, `leftHandX/Y`, `rightHandX/Y`, `handSpread`, `bodyLean`, `gestureWave`, `proximity` |
 | **Mouse** | `mouse.x`, `mouse.y`, `mouse.down` (over the output window) |
+| **OSC** | `osc.1` … `osc.8`, sent by other programs (see below) |
 
 ### Source editors
 
@@ -230,7 +252,39 @@ Use the tabs above the matrix:
 - **LFOs (4):** sine, triangle, saw, ramp, square, sample & hold, smooth random, exp pulse. Free rate or **tempo-synced**.
 - **Chaos:** Lorenz, Rössler, Duffing and drift generators with a live phase scope.
 - **Sequencers (2):** 16 steps, glide, direction (forward, reverse, ping-pong, random), tempo sync.
-- **Audio input:** choose what is analysed (**Mid, Side, L, R, Sidechain 1, Sidechain 2**), an optional low / high / band-pass filter, attack and release, and transient sensitivity.
+- **Audio input:** choose what is analysed (**Mid, Side, L, R, Sidechain 1, Sidechain 2**), an optional low / high / band-pass filter, attack and release, and transient sensitivity. The beat and the key it hears are shown at the top right.
+- **OSC & lights:** talk to other programs and to stage lights (see below).
+
+### Following the beat of the music
+
+Playing live, in the standalone app or with a DAW that doesn't know the tempo? Switch on **Tempo clocks follow the beat of the music** on the *Audio input* tab. The tempo clocks, tempo-synced LFOs and sequencers, beat envelopes and loop sync then follow what is heard.
+
+- It takes about four to eight seconds of a steady beat between 60 and 200 BPM. Until then, and when the beat stops, everything keeps to the DAW's tempo.
+- Very slow or fast music may be counted at double or half speed: 174 BPM often comes out as 87.
+- It finds the beats but not the *one* of the bar, so `clock.bar` may start on any beat.
+- If the drums are on their own track, send them to a sidechain and choose it as the input source. The key then comes from the same source.
+
+### OSC: other programs
+
+![OSC and lights](img/ui_osc.png)
+
+**Send OSC** passes every source on 30 times a second, for TouchDesigner, Resolume, Max, lighting desks and so on. A dot becomes a slash: `audio.kick` is `/audio/kick`. (`chroma.C#` is `/chroma/Cs`.) `127.0.0.1` means this computer.
+
+**Receive OSC** listens on the port you choose. All numbers run from 0 to 1:
+
+| Address | Does |
+|---|---|
+| `/macro/1` … `/macro/8` | Moves a macro |
+| `/osc/1` … `/osc/8` | Sets the source `osc.1` … `osc.8` |
+| `/param/post.bloom` | Sets a setting, by the name in brackets in the matrix's destination list |
+| `/preset 12` | Loads the preset with that number |
+| `/preset/next`, `/preset/previous` | Moves through the presets |
+
+### Lights: DMX over Art-Net
+
+Sends sixteen DMX channels to an Art-Net node or a lighting program, each following a source you pick. Give the address of the node, the universe (from 0) and the first DMX channel. Lights go dark when you switch it off or close the project.
+
+These settings are saved with your project, not in presets, and are all off to begin with. The first time you send to another computer, macOS may ask whether your DAW may use the local network. Allow it, or nothing arrives.
 
 ## 8. Patch: the node graph (advanced)
 
@@ -259,6 +313,7 @@ For behaviour the matrix can't express. Drag from a node's output dot to another
 - **42 factory presets** in categories (3D & Geometry, Shaders & 2D, Webcam & Interactive, Live Looper & Glitch, Text & VJ, Chaos & Generative, MIDI Performance). Search by name or tag.
 - **Save…** stores your own preset (name, category, tags, description) in `Documents/AudioVisualizer/Presets` as `.avpreset`.
 - **Export / Import** a single preset file to share it.
+- **MIDI program changes pick presets** (off by default, saved with your project): switch looks at exact places in your song. Program 1 is the first preset in the full list; your own come after the factory ones and show their number.
 - A preset stores **everything**: layers and their kinds, settings, text and fonts, effects, modulation, node graph and shader code.
 
 ![All presets](img/all_presets.jpg)
@@ -277,7 +332,7 @@ Camera capture works on **Windows and macOS**. (JUCE has no camera support on Li
 
 ### Video files
 
-Load a video or image from the Video & Loop layer. Videos are decoded in the background and cached for instant scrubbing, reverse and beat stutter. **Windows decodes video files** (Media Foundation); on **macOS and Linux only still images load**.
+Load a video or image from the Video & Loop layer. Videos are decoded in the background and cached for instant scrubbing, reverse and beat stutter. The first 180 frames are used. Video files work on **Windows and macOS**; on **Linux only still images load**.
 
 ### Live loop
 

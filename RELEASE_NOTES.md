@@ -10,6 +10,8 @@ First public release, by [mtyas](https://mtyas.com) ([Ko-fi](https://ko-fi.com/m
 - **Modulation:** envelopes, LFOs, chaos, sequencers, tempo clocks, noise, drum triggers (kick / snare / hat), MIDI, mouse, webcam pose and more can drive any setting. Right-click any slider to assign one.
 - **Style page:** feedback, bloom, kaleidoscope, twirl, ripple, zoom blur, glitch, grain, posterize, duotone and a colour grade.
 - **42 factory presets**, search across every setting (Ctrl+F), undo / redo, and a node graph with script and WASM nodes.
+- **Video export** of a recorded performance or an audio file: up to 4K, vertical or square, with sound, and optionally transparent.
+- **MIDI program changes** can switch presets.
 - The output window can be pinned **always on top** (press T in it).
 
 ## Downloads
@@ -19,5 +21,5 @@ First public release, by [mtyas](https://mtyas.com) ([Ko-fi](https://ko-fi.com/m
 
 ## Notes
 - The macOS build is **not signed or notarized**. After copying it, run `xattr -dr com.apple.quarantine <file>` on the plugin or app, or right-click > Open.
-- Video **file** playback uses Windows Media Foundation, so on macOS and Linux only still images load. Webcam capture works on Windows and macOS (JUCE has no camera API on Linux).
+- Video **files** load on Windows and macOS; on Linux only still images do. Exporting MP4 and QuickTime needs macOS; PNG images with a WAV work everywhere. Webcam capture works on Windows and macOS (JUCE has no camera API on Linux).
 - Only the Windows build has been tested by hand so far; macOS and Linux are built by CI and reports are welcome.

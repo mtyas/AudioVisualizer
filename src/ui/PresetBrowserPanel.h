@@ -76,11 +76,16 @@ public:
                 });
         };
 
+        programBtn.setTooltip ("Switch looks from your DAW: a program change on the plugin's MIDI track loads the preset with that number. "
+                               "Program 1 is the first preset in the full list; your own come after the factory ones.");
+        programBtn.onClick = [this] { engine.programChanges = programBtn.getToggleState(); };
+        addAndMakeVisible (programBtn);
         rebuildFilteredList();
     }
 
     void syncAll()
     {
+        programBtn.setToggleState (engine.programChanges.load(), juce::dontSendNotification);
         listBox.repaint();
         repaint();
     }
@@ -101,7 +106,7 @@ public:
 
         g.setColour (isCurrent ? avtheme::accentCyan : avtheme::textBright);
         g.setFont (juce::FontOptions (13.0f, isCurrent ? juce::Font::bold : juce::Font::plain));
-        g.drawText (p.name, 12, 0, width / 2 - 16, height, juce::Justification::centredLeft);
+        g.drawText ((p.isFactory ? juce::String() : juce::String (pIdx + 1) + ". ") + p.name, 12, 0, width / 2 - 16, height, juce::Justification::centredLeft);
 
         g.setColour (avtheme::accentPurple.brighter (0.3f));
         g.setFont (juce::FontOptions (11.5f));
@@ -190,6 +195,8 @@ public:
         auto expRow = right.removeFromTop (26);
         exportBtn.setBounds (expRow.removeFromLeft (expRow.getWidth() / 2 - 3));
         importBtn.setBounds (expRow.withTrimmedLeft (6));
+        right.removeFromTop (8);
+        programBtn.setBounds (right.removeFromTop (24));
     }
 
 private:
@@ -233,5 +240,6 @@ private:
 
     juce::TextEditor nameEdit, catEdit, tagsEdit, descEdit;
     juce::TextButton saveUserBtn { "Save User Preset" }, exportBtn { "Export .avpreset..." }, importBtn { "Import .avpreset..." };
+    juce::ToggleButton programBtn { "MIDI program changes pick presets" };
     std::unique_ptr<juce::FileChooser> chooser;
 };

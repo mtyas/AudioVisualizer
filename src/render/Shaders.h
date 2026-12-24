@@ -814,7 +814,10 @@ void main()
     else if (uBlendMode == 4) res = mix(b.rgb, tc, clamp(t.a * op, 0.0, 1.0));
     else                      res = mix(b.rgb, abs(b.rgb - tc), op);
 
-    o = vec4(res, 1.0);
+    // Coverage for transparent video. Black adds nothing in Add and Screen, so there it counts as empty.
+    float ta = t.a * op;
+    if (uBlendMode <= 1) ta *= clamp(max(tc.r, max(tc.g, tc.b)), 0.0, 1.0);
+    o = vec4(res, 1.0 - (1.0 - b.a) * (1.0 - clamp(ta, 0.0, 1.0)));
 }
 )glsl";
 
@@ -880,23 +883,25 @@ void main()
     cur.r = texture(uCanvas, clamp(p + dir, 0.0, 1.0)).r;
     cur.g = texture(uCanvas, p).g;
     cur.b = texture(uCanvas, clamp(p - dir, 0.0, 1.0)).b;
+    float alpha = max(texture(uCanvas, p).a, max(texture(uCanvas, clamp(p + dir, 0.0, 1.0)).a, texture(uCanvas, clamp(p - dir, 0.0, 1.0)).a));
     if (uZoomBlur > 0.01)
     {
-        vec3 acc = vec3(0.0);
+        vec4 acc = vec4(0.0);
         for (int i = 0; i < 8; ++i)
         {
             float k = float(i) / 8.0 * uZoomBlur * 0.12;
-            acc += texture(uCanvas, clamp((p - 0.5) * (1.0 - k) + 0.5, 0.0, 1.0)).rgb;
+            acc += texture(uCanvas, clamp((p - 0.5) * (1.0 - k) + 0.5, 0.0, 1.0));
         }
-        cur = mix(cur, acc / 8.0, min(1.0, uZoomBlur * 3.0));
+        cur = mix(cur, acc.rgb / 8.0, min(1.0, uZoomBlur * 3.0));
+        alpha = mix(alpha, acc.a / 8.0, min(1.0, uZoomBlur * 3.0));
     }
 
     // Feedback sample with zoom & rotation
     vec2 fp = (uv - 0.5) * (1.0 - uFbZoom);
     fp = rot(uFbRot) * fp + 0.5;
-    vec3 prev = texture(uPrev, clamp(fp, 0.0, 1.0)).rgb * clamp(uFeedback, 0.0, 0.98);
+    vec4 prev = texture(uPrev, clamp(fp, 0.0, 1.0)) * clamp(uFeedback, 0.0, 0.98);
 
-    o = vec4(max(cur, prev * 0.985), 1.0);
+    o = vec4(max(cur, prev.rgb * 0.985), max(alpha, prev.a * 0.985));
 }
 )glsl";
 
@@ -961,7 +966,10 @@ vec3 hueRotate(vec3 c, float a)
 
 void main()
 {
-    vec3 c = texture(uScene, uv).rgb + texture(uBloom, uv).rgb * uBloomAmt;
+    vec4 scene = texture(uScene, uv);
+    vec3 glow = texture(uBloom, uv).rgb * uBloomAmt;
+    vec3 c = scene.rgb + glow;
+    float alpha = clamp(scene.a + (1.0 - scene.a) * max(glow.r, max(glow.g, glow.b)), 0.0, 1.0); // 1 unless exporting with transparency
     if (abs(uHueShift) > 0.005)
         c = hueRotate(c, uHueShift);
     float luma = dot(c, vec3(0.299, 0.587, 0.114));
@@ -1002,7 +1010,10 @@ void main()
     if (uStrobe > 0.05 && fract(uTime * 12.0) < uStrobe * 0.5)
         c = 1.0 - c;
 
-    o = vec4(c * uDimmer, 1.0);
+    c *= uDimmer;
+    if (alpha < 1.0)
+        c = clamp(c, vec3(0.0), vec3(alpha)); // colours are multiplied by alpha
+    o = vec4(c, alpha);
 }
 )glsl";
 } // namespace shaders

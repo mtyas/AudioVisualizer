@@ -6,11 +6,11 @@ class ModulationStudioPanel final : public juce::Component
 public:
     explicit ModulationStudioPanel (Engine& e, std::function<void()> onPopOut = {})
         : engine (e), popOutCallback (std::move (onPopOut)),
-          envView (e), lfoView (e), chaosView (e), seqView (e), audioView (e),
+          envView (e), lfoView (e), chaosView (e), seqView (e), audioView (e), remoteView (e),
           matrixContent (e, *this)
     {
-        const char* tabNames[5] = { "Envelopes", "LFOs", "Chaos", "Sequencers", "Audio input" };
-        for (int i = 0; i < 5; ++i)
+        const char* tabNames[numSubTabs] = { "Envelopes", "LFOs", "Chaos", "Sequencers", "Audio input", "OSC & lights" };
+        for (int i = 0; i < numSubTabs; ++i)
         {
             subTabBtns[i].setButtonText (tabNames[i]);
             subTabBtns[i].onClick = [this, i] { selectSourceTab (i); };
@@ -22,6 +22,7 @@ public:
         addChildComponent (chaosView);
         addChildComponent (seqView);
         addChildComponent (audioView);
+        addChildComponent (remoteView);
 
         // Matrix toolbar
         for (auto* b : { &addRouteBtn, &defaultRoutesBtn, &clearRoutesBtn })
@@ -62,13 +63,14 @@ public:
     void selectSourceTab (int idx)
     {
         activeSubTab = idx;
-        for (int i = 0; i < 5; ++i)
+        for (int i = 0; i < numSubTabs; ++i)
             subTabBtns[i].setToggleState (i == idx, juce::dontSendNotification);
         envView.setVisible (idx == 0);
         lfoView.setVisible (idx == 1);
         chaosView.setVisible (idx == 2);
         seqView.setVisible (idx == 3);
         audioView.setVisible (idx == 4);
+        remoteView.setVisible (idx == 5);
         resized();
         repaint();
     }
@@ -80,6 +82,7 @@ public:
         chaosView.sync();
         seqView.sync();
         audioView.sync();
+        remoteView.sync();
         matrixContent.syncRows();
         repaint();
     }
@@ -117,8 +120,8 @@ public:
         auto b = getLocalBounds();
         auto topHalf = b.removeFromTop (242);
         auto tabRow = topHalf.removeFromTop (26).reduced (4, 0);
-        const int tw = tabRow.getWidth() / 5;
-        for (int i = 0; i < 5; ++i)
+        const int tw = tabRow.getWidth() / numSubTabs;
+        for (int i = 0; i < numSubTabs; ++i)
             subTabBtns[i].setBounds (tabRow.removeFromLeft (tw).reduced (2, 0));
 
         auto srcArea = topHalf.reduced (8);
@@ -127,6 +130,7 @@ public:
         chaosView.setBounds (srcArea);
         seqView.setBounds (srcArea);
         audioView.setBounds (srcArea);
+        remoteView.setBounds (srcArea);
 
         auto matArea = b.reduced (8);
         matArea.removeFromTop (22);
@@ -640,6 +644,10 @@ private:
             cfg (attack, 0.5, 200.0, 20.0);
             cfg (release, 10.0, 2000.0, 200.0);
             cfg (sens, 1.05, 4.0, 0.0);
+            followBtn.setTooltip ("Tempo clocks, tempo-synced LFOs and sequencers and beat envelopes follow the beat of the music "
+                                  "instead of your DAW's. Until a steady beat is heard they keep to the DAW. Saved with your project.");
+            followBtn.onClick = [this] { engine.followMusic = followBtn.getToggleState(); };
+            addAndMakeVisible (followBtn);
 
             cutoff.onValueChange  = [this] { engine.analyzer.cutoffHz = (float) cutoff.getValue(); };
             attack.onValueChange  = [this] { engine.analyzer.attackMs = (float) attack.getValue(); };
@@ -652,6 +660,7 @@ private:
         {
             sourceBox.setSelectedItemIndex (engine.analyzer.source.load(), juce::dontSendNotification);
             filterBox.setSelectedItemIndex (engine.analyzer.filterType.load(), juce::dontSendNotification);
+            followBtn.setToggleState (engine.followMusic.load(), juce::dontSendNotification);
             if (! cutoff.isMouseButtonDown())  cutoff.setValue (engine.analyzer.cutoffHz.load(), juce::dontSendNotification);
             if (! attack.isMouseButtonDown())  attack.setValue (engine.analyzer.attackMs.load(), juce::dontSendNotification);
             if (! release.isMouseButtonDown()) release.setValue (engine.analyzer.releaseMs.load(), juce::dontSendNotification);
@@ -667,12 +676,20 @@ private:
             int y = left.getY() + 4;
             for (const char* lbl : { "Input Source", "Pre-Filter", "Cutoff (Hz)", "Env Attack", "Env Release", "Trans Sens" })
             {
-                g.drawText (lbl, left.getX(), y, 90, 24, juce::Justification::centredLeft);
-                y += 28;
+                g.drawText (lbl, left.getX(), y, 90, 22, juce::Justification::centredLeft);
+                y += 26;
             }
 
             auto spec = b.reduced (6);
             avtheme::drawCard (g, spec, "16-BAND FFT SPECTRUM & AUDIO FEATURES", avtheme::accentCyan);
+            const auto& music = engine.analyzer.music;
+            const int key = music.heardKey.load();
+            const bool beat = music.heardBeat.load();
+            g.setColour (beat || key >= 0 ? avtheme::textBright : avtheme::textMuted);
+            g.setFont (avtheme::font (12.0f, true));
+            g.drawText ((beat ? juce::String (engine.bus.get (bpmIdx), 1) + " BPM" : juce::String ("no steady beat"))
+                            + "   |   " + (key >= 0 ? juce::String (MusicTracker::noteName (key % 12)) + (key >= 12 ? " minor" : " major") : juce::String ("no key yet")),
+                        spec.withHeight (24).withTrimmedRight (12), juce::Justification::centredRight);
             auto plot = spec.reduced (12, 28).toFloat();
             const float bw = plot.getWidth() / 16.0f;
             for (int i = 0; i < 16; ++i)
@@ -690,7 +707,7 @@ private:
             left.removeFromTop (4);
             auto row = [&] (juce::Component& c)
             {
-                c.setBounds (left.removeFromTop (24).withTrimmedLeft (95));
+                c.setBounds (left.removeFromTop (22).withTrimmedLeft (95));
                 left.removeFromTop (4);
             };
             row (sourceBox);
@@ -699,12 +716,158 @@ private:
             row (attack);
             row (release);
             row (sens);
+            followBtn.setBounds (left.removeFromTop (22));
         }
 
         Engine& engine;
         int bandIdx[16] {};
         juce::ComboBox sourceBox, filterBox;
         juce::Slider cutoff, attack, release, sens;
+        juce::ToggleButton followBtn { "Tempo clocks follow the beat of the music" };
+        const int bpmIdx = engine.bus.find ("beat.bpm");
+    };
+
+    // ---------------- Sub-View 5: other programs and lights ----------------
+    struct RemoteSubView final : public juce::Component
+    {
+        explicit RemoteSubView (Engine& e) : engine (e)
+        {
+            const auto field = [this] (juce::TextEditor& t, const juce::String& digits, const juce::String& tip)
+            {
+                t.setInputRestrictions (digits.isEmpty() ? 60 : 5, digits);
+                t.setTooltip (tip);
+                t.onReturnKey = t.onFocusLost = [this] { commit(); };
+                addAndMakeVisible (t);
+            };
+            field (oscHost, {}, "The computer to send to. 127.0.0.1 is this one.");
+            field (sendPort, "0123456789", "The port the other program listens on");
+            field (receivePort, "0123456789", "Send your OSC to this port");
+            field (lightHost, {}, "The address of your Art-Net node or lighting program");
+            field (universe, "0123456789", "Art-Net universe, counted from 0");
+            field (firstChannel, "0123456789", "The DMX address of the first of the sixteen channels");
+            for (auto* b : { &sendBtn, &receiveBtn, &lightBtn })
+            {
+                b->onClick = [this] { commit(); };
+                addAndMakeVisible (b);
+            }
+            sendBtn.setTooltip ("Sends every source 30 times a second, e.g. audio.kick as /audio/kick");
+            lightBtn.setTooltip ("Sends sixteen DMX channels over the network, each following a source");
+            const auto sources = engine.modulation.getAllSourceNames();
+            for (auto& c : channels)
+            {
+                c.addItem ("-", 1);
+                c.addItemList (sources, 2);
+                c.onChange = [this] { commit(); };
+                addAndMakeVisible (c);
+            }
+            show();
+        }
+
+        void sync()
+        {
+            if (const auto now = juce::JSON::toString (engine.remote.getSettings().toVar(), true); now != shown)
+                show();
+        }
+
+        void paint (juce::Graphics& g) override
+        {
+            avtheme::drawCard (g, oscCard, "OSC: OTHER PROGRAMS", avtheme::accentCyan);
+            avtheme::drawCard (g, lightCard, "LIGHTS: DMX OVER ART-NET", avtheme::accentAmber);
+            g.setColour (avtheme::textMuted);
+            g.setFont (avtheme::font (11.5f));
+            g.drawText ("port", portLabel, juce::Justification::centred);
+            g.drawFittedText ("Listens for /macro/1 to /macro/8, /osc/1 to /osc/8 (sources osc.1 to osc.8), /param/post.bloom and so on, "
+                              "each from 0 to 1, and /preset 12, /preset/next and /preset/previous.", helpArea, juce::Justification::topLeft, 4);
+            g.drawText ("universe", universeLabel, juce::Justification::centredRight);
+            g.drawText ("first channel", firstLabel, juce::Justification::centredRight);
+            const int first = engine.remote.getSettings().firstChannel;
+            for (size_t i = 0; i < channels.size(); ++i)
+                g.drawText (juce::String (first + (int) i), channels[i].getBounds().withWidth (28).translated (-32, 0), juce::Justification::centredRight);
+            g.setColour (avtheme::textBright);
+            g.drawFittedText (engine.remote.getStatus(), statusArea, juce::Justification::centredLeft, 2);
+        }
+
+        void resized() override
+        {
+            auto b = getLocalBounds();
+            oscCard = b.removeFromLeft (juce::jmax (330, b.getWidth() * 2 / 5)).reduced (4);
+            lightCard = b.reduced (4);
+            auto l = oscCard.reduced (12, 6).withTrimmedTop (22);
+            auto row = l.removeFromTop (24);
+            sendBtn.setBounds (row.removeFromLeft (128));
+            sendPort.setBounds (row.removeFromRight (54));
+            portLabel = row.removeFromRight (34);
+            oscHost.setBounds (row);
+            l.removeFromTop (5);
+            row = l.removeFromTop (24);
+            receiveBtn.setBounds (row.removeFromLeft (row.getWidth() - 54));
+            receivePort.setBounds (row);
+            l.removeFromTop (6);
+            statusArea = l.removeFromBottom (30);
+            helpArea = l;
+
+            auto r = lightCard.reduced (12, 6).withTrimmedTop (22);
+            row = r.removeFromTop (24);
+            lightBtn.setBounds (row.removeFromLeft (96));
+            firstChannel.setBounds (row.removeFromRight (46));
+            firstLabel = row.removeFromRight (78).withTrimmedRight (6);
+            universe.setBounds (row.removeFromRight (52));
+            universeLabel = row.removeFromRight (62).withTrimmedRight (6);
+            lightHost.setBounds (row);
+            r.removeFromTop (8);
+            const int cw = r.getWidth() / 4, ch = r.getHeight() / 4;
+            for (int i = 0; i < (int) channels.size(); ++i)
+                channels[(size_t) i].setBounds (juce::Rectangle<int> (r.getX() + (i % 4) * cw, r.getY() + (i / 4) * ch, cw, ch).withTrimmedLeft (32).withSizeKeepingCentre (cw - 34, 22).translated (0, 0));
+        }
+
+        void show()
+        {
+            const auto s = engine.remote.getSettings();
+            shown = juce::JSON::toString (s.toVar(), true);
+            const auto quiet = juce::dontSendNotification;
+            sendBtn.setToggleState (s.sendOsc, quiet);
+            receiveBtn.setToggleState (s.receiveOsc, quiet);
+            lightBtn.setToggleState (s.artNet, quiet);
+            oscHost.setText (s.oscHost, quiet);
+            sendPort.setText (juce::String (s.sendPort), quiet);
+            receivePort.setText (juce::String (s.receivePort), quiet);
+            lightHost.setText (s.artNetHost, quiet);
+            universe.setText (juce::String (s.universe), quiet);
+            firstChannel.setText (juce::String (s.firstChannel), quiet);
+            for (size_t i = 0; i < channels.size(); ++i)
+            {
+                if (s.channels[i].isEmpty()) channels[i].setSelectedId (1, quiet);
+                else                         channels[i].setText (s.channels[i], quiet);
+            }
+            repaint();
+        }
+
+        void commit()
+        {
+            RemoteSettings s;
+            s.sendOsc = sendBtn.getToggleState();
+            s.receiveOsc = receiveBtn.getToggleState();
+            s.artNet = lightBtn.getToggleState();
+            s.oscHost = oscHost.getText().trim();
+            s.artNetHost = lightHost.getText().trim();
+            s.sendPort = sendPort.getText().getIntValue();
+            s.receivePort = receivePort.getText().getIntValue();
+            s.universe = universe.getText().getIntValue();
+            s.firstChannel = firstChannel.getText().getIntValue();
+            for (size_t i = 0; i < channels.size(); ++i)
+                s.channels[i] = channels[i].getSelectedId() == 1 ? juce::String() : channels[i].getText();
+            s = RemoteSettings::fromVar (s.toVar()); // puts numbers that make no sense right
+            if (juce::JSON::toString (s.toVar(), true) != shown)
+                engine.remote.setSettings (s);
+            show();
+        }
+
+        Engine& engine;
+        juce::String shown;
+        juce::ToggleButton sendBtn { "Send OSC to" }, receiveBtn { "Receive OSC on port" }, lightBtn { "Send to" };
+        juce::TextEditor oscHost, sendPort, receivePort, lightHost, universe, firstChannel;
+        std::array<juce::ComboBox, RemoteSettings::numChannels> channels;
+        juce::Rectangle<int> oscCard, lightCard, portLabel, helpArea, statusArea, universeLabel, firstLabel;
     };
 
     // ---------------- Bottom Half: Scrollable Modulation Matrix Table ----------------
@@ -782,7 +945,11 @@ private:
                 {
                     const int idx = rowIndex;
                     engine.performUndoable ("Remove Mod Route", [this, idx] { engine.modulation.removeRoute (idx); });
-                    juce::MessageManager::callAsync ([&o = owner] { o.rebuildRows(); });
+                    juce::MessageManager::callAsync ([safeOwner = juce::Component::SafePointer<MatrixContent> (&owner)]
+                    {
+                        if (safeOwner != nullptr) // the window may have been closed in the meantime
+                            safeOwner->rebuildRows();
+                    });
                 };
 
                 syncFromRoute();
@@ -893,12 +1060,14 @@ private:
     Engine& engine;
     std::function<void()> popOutCallback;
     int activeSubTab = 0;
-    juce::TextButton subTabBtns[5];
+    static constexpr int numSubTabs = 6;
+    juce::TextButton subTabBtns[numSubTabs];
     EnvSubView envView;
     LfoSubView lfoView;
     ChaosSubView chaosView;
     SeqSubView seqView;
     AudioPreSubView audioView;
+    RemoteSubView remoteView;
 
     juce::TextButton addRouteBtn { "+ Add Mod Route" }, defaultRoutesBtn { "Default Matrix" },
         clearRoutesBtn { "Clear All" }, popOutBtn { "Pop Out Modulation Window" };

@@ -20,6 +20,11 @@ public:
     void renderOpenGL() override;
     void openGLContextClosing() override;
 
+    // Video export: every renderOpenGL() makes the next frame at this size and time step into a texture
+    void setOffline (int w, int h, double secondsPerFrame, bool transparent) { offlineW = w; offlineH = h; offlineDt = secondsPerFrame; keepAlpha = transparent; }
+    void readOutput (uint8_t* bgra) const;                       // bottom row first
+    void drawOutput (int x, int y, int w, int h);                // on screen, keeping its shape
+
 private:
     struct Fbo
     {
@@ -98,6 +103,10 @@ private:
     static constexpr int kNumMeshes = 12, kGltfMesh = 11;
     std::array<GpuMesh, kNumMeshes> meshes; // see makeMeshes(): 0 Sphere .. 10 Disc, 11 = glTF
     Fbo layerFbo, canvas[2], feedback[2], bloom[2];
+    Fbo output; // video export only
+    int offlineW = 0, offlineH = 0;
+    double offlineDt = 0.0;
+    bool keepAlpha = false;
     int fbCur = 0, width = 0, height = 0;
     long long frame = 0;
     double lastTime = 0.0, startTime = 0.0;

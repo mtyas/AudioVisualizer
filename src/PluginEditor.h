@@ -57,7 +57,7 @@ private:
     SearchResultsList searchResults;
     std::vector<SearchEntry> searchIndex;
     juce::TextButton aboutBtn { "About & support" };
-    juce::TextButton pinBtn { "Always on top" }, openOutBtn { "Open Output" }, fullscreenBtn { "Fullscreen" }, helpBtn { "?" };
+    juce::TextButton pinBtn { "Always on top" }, openOutBtn { "Open Output" }, fullscreenBtn { "Fullscreen" }, exportBtn { "Export..." }, helpBtn { "?" };
 
     // Left rail
     NavButton navBtns[numPages];

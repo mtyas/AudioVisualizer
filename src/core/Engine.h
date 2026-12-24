@@ -8,6 +8,7 @@
 #include "../video/CameraInput.h"
 #include "../video/VideoDecoder.h"
 #include "../presets/PresetManager.h"
+#include "../remote/Remote.h"
 #include <juce_data_structures/juce_data_structures.h>
 #include <atomic>
 #include <functional>
@@ -25,7 +26,8 @@ public:
           camera (bus),
           videoDecoder (bus),
           modulation (bus, visual, graph),
-          presets (*this)
+          presets (*this),
+          remote (bus, visual, modulation, presets)
     {
         graph.loadDefault();
         presets.initialise();
@@ -55,6 +57,7 @@ public:
     VideoDecoder videoDecoder;
     ModulationSystem modulation;
     PresetManager presets;
+    Remote remote; // OSC and lights; off unless the project asks for it
     juce::UndoManager undoManager { 100, 30 };
 
     // Live-loop commands, consumed by the renderer: 0 none, 1 toggle record, 2 clear
@@ -72,6 +75,36 @@ public:
     juce::String getModelPath() const { const juce::ScopedLock l (lock); return modelPath; }
     void setStatus (const juce::String& s) { const juce::ScopedLock l (lock); status = s; }
     juce::String getStatus() const { const juce::ScopedLock l (lock); return status; }
+
+    // Tempo clocks, synced LFOs and so on follow the beat heard in the sound instead of the host's
+    std::atomic<bool> followMusic { false };
+
+    // Song position from the host (audio thread) or the video export, after the sound has been analysed
+    void setHost (float bpm, double ppq, bool playing) noexcept
+    {
+        bool counting = playing;
+        if (followMusic.load (std::memory_order_relaxed) && analyzer.music.hasBeat())
+        {
+            bpm = (float) analyzer.music.getBpm();
+            ppq = analyzer.music.getBeats();
+            counting = true;
+        }
+        bus.set (sBpm, bpm);
+        bus.set (sBeat, (float) (ppq - std::floor (ppq)));
+        bus.set (sPlaying, playing ? 1.0f : 0.0f);
+        modulation.hostPpq = counting ? ppq : -1.0;
+    }
+
+    // Presets picked by MIDI program changes, if wanted: program 1 is the first preset in the list
+    std::atomic<bool> programChanges { false };
+    std::atomic<int> requestedPreset { -1 };
+    void readProgramChanges (const juce::MidiBuffer& messages) noexcept
+    {
+        if (programChanges.load (std::memory_order_relaxed))
+            for (const auto m : messages)
+                if (m.numBytes == 2 && (m.data[0] & 0xf0) == 0xc0)
+                    requestedPreset = m.data[1];
+    }
 
     // Full state snapshot for presets, DAW state saving, and Undo/Redo
     juce::var saveFullState() const

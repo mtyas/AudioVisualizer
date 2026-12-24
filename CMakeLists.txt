@@ -59,7 +59,14 @@ target_sources(AudioVisualizer PRIVATE
     src/modulation/ModulationSystem.cpp
     src/presets/PresetManager.cpp
     src/render/Renderer.cpp
-    src/render/GltfLoader.cpp)
+    src/render/GltfLoader.cpp
+    src/export/VideoExporter.cpp)
+if(APPLE)
+    # Objective-C++ stays a part of CXX here: enabled as a language of its own it would not get JUCE's hidden
+    # symbols, and the plugin would clash with other JUCE plugins and hosts
+    target_sources(AudioVisualizer PRIVATE src/export/VideoWriterMac.mm src/video/VideoDecoderMac.mm)
+    target_link_libraries(AudioVisualizer PRIVATE "-framework AVFoundation" "-framework CoreMedia" "-framework CoreVideo")
+endif()
 
 target_include_directories(AudioVisualizer PRIVATE src)
 target_include_directories(AudioVisualizer SYSTEM PRIVATE ${tinygltf_SOURCE_DIR})
@@ -73,9 +80,19 @@ target_compile_definitions(AudioVisualizer PUBLIC
 target_link_libraries(AudioVisualizer PRIVATE
     juce::juce_audio_utils
     juce::juce_opengl
+    juce::juce_osc
     juce::juce_dsp
     juce::juce_video
     PUBLIC
     juce::juce_recommended_config_flags
     juce::juce_recommended_lto_flags
     juce::juce_recommended_warning_flags)
+
+# Host automation test: cmake --build build --target AudioVisualizerTests
+add_executable(AudioVisualizerTests EXCLUDE_FROM_ALL tests/HostAutomationTests.cpp)
+target_include_directories(AudioVisualizerTests PRIVATE src)
+target_link_libraries(AudioVisualizerTests PRIVATE AudioVisualizer juce::juce_audio_utils juce::juce_opengl juce::juce_osc juce::juce_dsp juce::juce_video)
+# Windows gives a program 1 MB of stack, macOS and Linux 8 MB. The tests keep whole plugins there
+if(MSVC)
+    target_link_options(AudioVisualizerTests PRIVATE /STACK:8388608)
+endif()

@@ -507,7 +507,8 @@ private:
             { "lfo", "LFOs" }, { "chaos", "Chaos" }, { "seq", "Step sequencers" }, { "macro", "Macros" },
             { "midi", "MIDI" }, { "cc", "MIDI controllers" }, { "pose", "Body pose (webcam)" },
             { "cam", "Camera" }, { "host", "Host transport" }, { "loop", "Live loop" }, { "video", "Video" },
-            { "clock", "Tempo clocks" }, { "noise", "Noise & random" }, { "time", "Time" }, { "mouse", "Mouse (output window)" } };
+            { "clock", "Tempo clocks" }, { "noise", "Noise & random" }, { "time", "Time" }, { "mouse", "Mouse (output window)" },
+            { "beat", "Beat heard in the sound" }, { "key", "Key heard in the sound" }, { "chroma", "Notes heard in the sound" }, { "osc", "OSC from other programs" } };
         const auto it = names.find (prefix);
         return it != names.end() ? it->second : prefix;
     }

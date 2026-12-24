@@ -1,4 +1,7 @@
 #include "VideoDecoder.h"
+#if JUCE_MAC
+ #include "VideoDecoderMac.h"
+#endif
 #include <cmath>
 
 #if JUCE_WINDOWS
@@ -306,6 +309,18 @@ bool VideoDecoder::decodeVideoFile (const juce::String& path)
         const float fps = (fpsDen > 0 && fpsNum > 0) ? ((float) fpsNum / (float) fpsDen) : 30.0f;
         videoFps.store (juce::jlimit (5.0f, 120.0f, fps), std::memory_order_relaxed);
     }
+    return true;
+#elif JUCE_MAC
+    DecodedVideo video;
+    if (! decodeVideoWithAVFoundation (path.toRawUTF8(), kMaxCachedFrames, kMaxW, kMaxH, [this] { return threadShouldExit(); }, video))
+        return false;
+    const juce::ScopedLock sl (lock);
+    frames = std::move (video.frames);
+    frameW = video.width;
+    frameH = video.height;
+    currentPath = path;
+    numFrames.store ((int) frames.size(), std::memory_order_relaxed);
+    videoFps.store (juce::jlimit (5.0f, 120.0f, video.fps), std::memory_order_relaxed);
     return true;
 #else
     juce::ignoreUnused (path);
