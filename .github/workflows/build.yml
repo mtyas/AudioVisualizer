@@ -45,7 +45,8 @@ jobs:
           fi
 
       - name: Build
-        run: cmake --build build --config Release --parallel
+        shell: bash
+        run: .github/scripts/run.sh cmake --build build --config Release --parallel 4
 
       - name: Sign for local use (macOS)
         if: runner.os == 'macOS'
