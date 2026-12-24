@@ -53,14 +53,19 @@ void AVProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuff
     engine.readProgramChanges (midi);
 
     HostInfo host;
+    bool hasHost = false;
     if (auto* ph = getPlayHead())
         if (auto pos = ph->getPosition())
         {
             host.bpm = (float) pos->getBpm().orFallback (120.0);
             host.ppq = pos->getPpqPosition().orFallback (0.0);
             host.playing = pos->getIsPlaying();
-            engine.setHost (host.bpm, host.ppq, host.playing);
+            hasHost = true;
         }
+    const bool follow = engine.followMusic.load (std::memory_order_relaxed);
+    if (hasHost || follow || wasFollowing) // once more after following, to let the clocks go
+        engine.setHost (host.bpm, host.ppq, host.playing);
+    wasFollowing = follow;
 
     if (recorder.isRecording())
     {
@@ -77,6 +82,7 @@ void AVProcessor::timerCallback()
 {
     if (const int program = engine.requestedPreset.exchange (-1); program >= 0)
         engine.presets.loadPreset (program);
+    engine.remote.tick();
 }
 
 void AVProcessor::startRecording()
@@ -98,7 +104,10 @@ juce::AudioProcessorEditor* AVProcessor::createEditor() { return new AVEditor (*
 void AVProcessor::getStateInformation (juce::MemoryBlock& dest)
 {
     const auto state = engine.saveFullState();
-    state.getDynamicObject()->setProperty ("programChanges", engine.programChanges.load()); // belongs to the project, not to a preset
+    // These belong to the project, not to a preset
+    state.getDynamicObject()->setProperty ("programChanges", engine.programChanges.load());
+    state.getDynamicObject()->setProperty ("followMusic", engine.followMusic.load());
+    state.getDynamicObject()->setProperty ("remote", engine.remote.getSettings().toVar());
     const auto s = juce::JSON::toString (state, true);
     dest.append (s.toRawUTF8(), s.getNumBytesAsUTF8());
 }
@@ -108,6 +117,8 @@ void AVProcessor::setStateInformation (const void* data, int size)
     const auto v = juce::JSON::parse (juce::String::fromUTF8 (static_cast<const char*> (data), size));
     engine.loadFullState (v);
     engine.programChanges = (bool) v.getProperty ("programChanges", false);
+    engine.followMusic = (bool) v.getProperty ("followMusic", false);
+    engine.remote.setSettings (RemoteSettings::fromVar (v.getProperty ("remote", {})));
     macros.hostHasLoadedState();
 }
 

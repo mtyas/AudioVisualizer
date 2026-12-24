@@ -207,7 +207,7 @@ private:
         s.sampleRate = source->getSampleRate();
         target = f;
         started = juce::Time::getMillisecondCounterHiRes();
-        exporter = std::make_unique<VideoExporter> (proc.engine.saveFullState(), proc.engine.programChanges, std::move (source), f, s);
+        exporter = std::make_unique<VideoExporter> (proc.engine.saveFullState(), proc.engine.programChanges, proc.engine.followMusic, std::move (source), f, s);
         addAndMakeVisible (*exporter);
         say ("Starting...");
         refresh();

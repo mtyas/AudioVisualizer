@@ -118,6 +118,7 @@ public:
 
     // Song position in quarter notes while the host is playing (-1 otherwise); set from the audio thread.
     std::atomic<double> hostPpq { -1.0 };
+    std::atomic<juce::uint32> lastTick { 0 }; // milliseconds
     void setSeed (juce::int64 seed) { rng.setSeed (seed); } // so that exporting twice gives the same video
     std::array<juce::String, 8> macroNames { "Macro 1", "Macro 2", "Macro 3", "Macro 4",
                                              "Macro 5", "Macro 6", "Macro 7", "Macro 8" };

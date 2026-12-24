@@ -38,6 +38,7 @@ public:
 
 private:
     void timerCallback() override;
+    bool wasFollowing = false; // audio thread
     std::unique_ptr<juce::Component> exportWindow; // here rather than in the editor, so an export survives closing the plugin's window
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (AVProcessor)

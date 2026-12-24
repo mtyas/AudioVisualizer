@@ -113,7 +113,7 @@ struct VideoExportTests
     double render (const juce::var& look, std::unique_ptr<PerformanceSource> source, const juce::File& file, const VideoSettings& settings)
     {
         const auto start = juce::Time::getMillisecondCounterHiRes();
-        VideoExporter exporter (look, false, std::move (source), file, settings);
+        VideoExporter exporter (look, false, false, std::move (source), file, settings);
         exporter.setSize (160, 90);
         exporter.setTopLeftPosition (0, 0);
         exporter.addToDesktop (juce::ComponentPeer::windowIsTemporary | juce::ComponentPeer::windowIgnoresMouseClicks);

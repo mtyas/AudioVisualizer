@@ -2,11 +2,12 @@
 
 using namespace juce::gl;
 
-VideoExporter::VideoExporter (const juce::var& look, bool programChanges, std::unique_ptr<PerformanceSource> s, const juce::File& file, const VideoSettings& v)
+VideoExporter::VideoExporter (const juce::var& look, bool programChanges, bool followMusic, std::unique_ptr<PerformanceSource> s, const juce::File& file, const VideoSettings& v)
     : source (std::move (s)), settings (v), renderer (engine, context)
 {
     engine.loadFullState (look);
     engine.programChanges = programChanges;
+    engine.followMusic = followMusic;
     engine.modulation.setSeed (1);
     engine.analyzer.prepare (source->getSampleRate());
     engine.midi.prepare (source->getSampleRate());

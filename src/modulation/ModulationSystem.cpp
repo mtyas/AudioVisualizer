@@ -130,6 +130,7 @@ void ModulationSystem::resetToDefaultRoutes()
 void ModulationSystem::tick (float dt)
 {
     dt = juce::jlimit (0.0005f, 0.1f, dt);
+    lastTick.store (juce::Time::getMillisecondCounter(), std::memory_order_relaxed);
 
     // 1. Compute grouped audio bands
     auto avgBands = [&] (int lo, int hi)

@@ -77,7 +77,7 @@ struct SearchEntry
     juce::String title, subtitle, haystack;
     juce::String paramId;     // set for a parameter
     int tab = -1;             // page to open (0..4), for non-parameter entries
-    int subTab = -1;          // Animate page sub-tab (0..4)
+    int subTab = -1;          // Animate page sub-tab (0..5)
 };
 
 // Drop-down list of search matches.

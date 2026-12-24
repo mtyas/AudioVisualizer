@@ -10,7 +10,7 @@
 class VideoExporter final : public juce::Component, private juce::OpenGLRenderer
 {
 public:
-    VideoExporter (const juce::var& look, bool programChanges, std::unique_ptr<PerformanceSource>, const juce::File&, const VideoSettings&);
+    VideoExporter (const juce::var& look, bool programChanges, bool followMusic, std::unique_ptr<PerformanceSource>, const juce::File&, const VideoSettings&);
     ~VideoExporter() override;
 
     float getProgress() const noexcept { return progress.load(); }

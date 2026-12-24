@@ -301,6 +301,8 @@ void AVEditor::buildSearchIndex()
     page ("Chaos attractors", "Animate", Animate, 2, "lorenz rossler duffing random drift");
     page ("Step sequencers", "Animate", Animate, 3, "steps pattern glide");
     page ("Audio input, source & filter", "Animate", Animate, 4, "sidechain mid side left right filter cutoff attack release transient sensitivity");
+    page ("Beat & key detection: clocks follow the music", "Animate", Animate, 4, "tempo bpm detect beat tracking key chroma notes sync live");
+    page ("OSC & lights (Art-Net DMX)", "Animate", Animate, 5, "osc touchdesigner resolume touchosc dmx artnet lighting network remote control");
     page ("Node graph", "Patch", Patch, -1, "nodes patch script wasm remap smooth math");
     page ("Presets & saving", "Library", Library, -1, "preset save load import export browse factory user");
     page ("MIDI program changes pick presets", "Library", Library, -1, "scenes switch automate midi program change");

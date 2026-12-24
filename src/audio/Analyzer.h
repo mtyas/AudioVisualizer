@@ -1,5 +1,6 @@
 #pragma once
 #include "../core/SignalBus.h"
+#include "MusicTracker.h"
 #include <juce_dsp/juce_dsp.h>
 #include <array>
 #include <atomic>
@@ -34,6 +35,8 @@ public:
     std::atomic<float> attackMs { 5.0f };
     std::atomic<float> releaseMs { 150.0f };
     std::atomic<float> transientSensitivity { 1.8f };
+
+    MusicTracker music; // the beat and the key
 
 private:
     struct Biquad

@@ -31,7 +31,7 @@ float Analyzer::msToCoef (float ms, double sr) noexcept
     return 1.0f - std::exp (-1.0f / (juce::jmax (0.01f, ms) * 0.001f * (float) sr));
 }
 
-Analyzer::Analyzer (SignalBus& b) : bus (b), fft (fftOrder)
+Analyzer::Analyzer (SignalBus& b) : music (b), bus (b), fft (fftOrder)
 {
     sRms = b.add ("audio.rms");
     sPeak = b.add ("audio.peak");
@@ -66,6 +66,7 @@ void Analyzer::prepare (double sr)
     bandTarget.fill (0.0f);
     bandSmooth.fill (0.0f);
     writePos = sinceHop = 0;
+    music.prepare (sr, hopSize, fftSize);
 
     const double fmin = 30.0, fmax = juce::jmin (16000.0, sr * 0.45);
     for (int i = 0; i < numBands; ++i)
@@ -107,14 +108,18 @@ void Analyzer::runFFT()
         sumFMag += mag * ((double) k * sampleRate / fftSize);
     }
 
+    float louder = 0.0f;
     for (int b = 0; b < numBands; ++b)
     {
         float acc = 0.0f;
         const int lo = bandLo[(size_t) b], hi = bandHi[(size_t) b];
         for (int k = lo; k < hi; ++k)
             acc += nm[(size_t) k];
-        bandTarget[(size_t) b] = acc / (float) (hi - lo);
+        const float level = acc / (float) (hi - lo);
+        louder += juce::jmax (0.0f, level - bandTarget[(size_t) b]) * (b < 6 ? 2.0f : 1.0f); // kicks and basses carry the beat
+        bandTarget[(size_t) b] = level;
     }
+    music.onset (louder);
 
     if (sumMag > 1.0e-5)
     {
@@ -215,6 +220,7 @@ void Analyzer::process (const float* mainL, const float* mainR,
         transient = juce::jmax (transient * tDecay, strength);
         blockTrans = juce::jmax (blockTrans, transient);
 
+        music.sample (x);
         fifo[(size_t) writePos] = x;
         writePos = (writePos + 1) & (fftSize - 1);
         if (++sinceHop >= hopSize)
@@ -224,6 +230,7 @@ void Analyzer::process (const float* mainL, const float* mainR,
         }
     }
 
+    music.publish();
     const float inv = 1.0f / (float) n;
     const float rmsMid = std::sqrt ((float) sumM * inv);
     const float rmsSide = std::sqrt ((float) sumS * inv);

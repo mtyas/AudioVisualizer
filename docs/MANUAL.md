@@ -228,6 +228,9 @@ Only settings from layers that exist are offered as destinations.
 | **Audio analysis** | `audio.rms`, `peak`, `env`, `transient`, `centroid`, `flux`, `mid`, `side`, `width`, `left`, `right`, `correlation`, `noisiness`, `rolloff`, `bass`, `subBass`, `presence`… |
 | **Drum triggers** | `audio.kick`, `audio.snare`, `audio.hat`, `audio.peakHold` |
 | **Spectrum bands** | `band.0` … `band.15` |
+| **Beat heard in the sound** | `beat.phase` (rises over each beat), `beat.pulse` (flashes on it), `beat.bpm`, `beat.confidence` |
+| **Key heard in the sound** | `key.tonic` (C = 0 up to B = 11/12: lovely on a hue), `key.minor` (0 or 1), `key.confidence` |
+| **Notes heard in the sound** | `chroma.C` … `chroma.B`: how strongly each note sounds right now, in any octave |
 | **Envelopes** | `env.1` … `env.4` |
 | **LFOs** | `lfo.1` … `lfo.4` |
 | **Chaos** | `chaos.lorenzX/Y/Z`, `rossler`, `duffing`, `drift1/2` |
@@ -239,6 +242,7 @@ Only settings from layers that exist are offered as destinations.
 | **Host** | `host.bpm`, `host.beat`, `host.playing` |
 | **Webcam** | `cam.motion`, `cam.x/y`, `pose.headX/Y`, `leftHandX/Y`, `rightHandX/Y`, `handSpread`, `bodyLean`, `gestureWave`, `proximity` |
 | **Mouse** | `mouse.x`, `mouse.y`, `mouse.down` (over the output window) |
+| **OSC** | `osc.1` … `osc.8`, sent by other programs (see below) |
 
 ### Source editors
 
@@ -248,7 +252,39 @@ Use the tabs above the matrix:
 - **LFOs (4):** sine, triangle, saw, ramp, square, sample & hold, smooth random, exp pulse. Free rate or **tempo-synced**.
 - **Chaos:** Lorenz, Rössler, Duffing and drift generators with a live phase scope.
 - **Sequencers (2):** 16 steps, glide, direction (forward, reverse, ping-pong, random), tempo sync.
-- **Audio input:** choose what is analysed (**Mid, Side, L, R, Sidechain 1, Sidechain 2**), an optional low / high / band-pass filter, attack and release, and transient sensitivity.
+- **Audio input:** choose what is analysed (**Mid, Side, L, R, Sidechain 1, Sidechain 2**), an optional low / high / band-pass filter, attack and release, and transient sensitivity. The beat and the key it hears are shown at the top right.
+- **OSC & lights:** talk to other programs and to stage lights (see below).
+
+### Following the beat of the music
+
+Playing live, in the standalone app or with a DAW that doesn't know the tempo? Switch on **Tempo clocks follow the beat of the music** on the *Audio input* tab. The tempo clocks, tempo-synced LFOs and sequencers, beat envelopes and loop sync then follow what is heard.
+
+- It takes about four to eight seconds of a steady beat between 60 and 200 BPM. Until then, and when the beat stops, everything keeps to the DAW's tempo.
+- Very slow or fast music may be counted at double or half speed: 174 BPM often comes out as 87.
+- It finds the beats but not the *one* of the bar, so `clock.bar` may start on any beat.
+- If the drums are on their own track, send them to a sidechain and choose it as the input source. The key then comes from the same source.
+
+### OSC: other programs
+
+![OSC and lights](img/ui_osc.png)
+
+**Send OSC** passes every source on 30 times a second, for TouchDesigner, Resolume, Max, lighting desks and so on. A dot becomes a slash: `audio.kick` is `/audio/kick`. (`chroma.C#` is `/chroma/Cs`.) `127.0.0.1` means this computer.
+
+**Receive OSC** listens on the port you choose. All numbers run from 0 to 1:
+
+| Address | Does |
+|---|---|
+| `/macro/1` … `/macro/8` | Moves a macro |
+| `/osc/1` … `/osc/8` | Sets the source `osc.1` … `osc.8` |
+| `/param/post.bloom` | Sets a setting, by the name in brackets in the matrix's destination list |
+| `/preset 12` | Loads the preset with that number |
+| `/preset/next`, `/preset/previous` | Moves through the presets |
+
+### Lights: DMX over Art-Net
+
+Sends sixteen DMX channels to an Art-Net node or a lighting program, each following a source you pick. Give the address of the node, the universe (from 0) and the first DMX channel. Lights go dark when you switch it off or close the project.
+
+These settings are saved with your project, not in presets, and are all off to begin with. The first time you send to another computer, macOS may ask whether your DAW may use the local network. Allow it, or nothing arrives.
 
 ## 8. Patch: the node graph (advanced)
 
