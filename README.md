@@ -5,7 +5,7 @@
 
 ![banner](docs/img/banner.jpg)
 
-[![Version](https://img.shields.io/badge/version-0.77-40d9ee)](../../releases/latest)
+[![Version](https://img.shields.io/badge/version-0.78-40d9ee)](../../releases/latest)
 [![Build](https://github.com/mtyas/AudioVisualizer/actions/workflows/build.yml/badge.svg)](../../actions/workflows/build.yml)
 ![Platforms](https://img.shields.io/badge/Windows%20%7C%20macOS%20%7C%20Linux-a98bfb)
 ![Formats](https://img.shields.io/badge/VST3%20%7C%20CLAP%20%7C%20AU%20%7C%20Standalone-36d39b)

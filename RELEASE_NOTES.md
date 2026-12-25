@@ -1,6 +1,6 @@
-# AudioVisualizer 0.77
+# AudioVisualizer 0.78
 
-First public release, by [mtyas](https://mtyas.com) ([Ko-fi](https://ko-fi.com/mtyas)). The plugin has an **About & support** page with the same links. A sound-reactive visual plugin (VST3 / CLAP / AU / Standalone) with its own output window.
+By [mtyas](https://mtyas.com) ([Ko-fi](https://ko-fi.com/mtyas)). The plugin has an **About & support** page with the same links. A sound-reactive visual plugin (VST3 / CLAP / AU / Standalone) with its own output window.
 
 ## Highlights
 - **Up to 13 layers, you choose the kind:** 3D scene, 2D shader, spectrum analyzer, gradient / fill, video & loop, webcam FX and text.
@@ -24,9 +24,9 @@ First public release, by [mtyas](https://mtyas.com) ([Ko-fi](https://ko-fi.com/m
 - Layers can be reordered by dragging. The window's size and page are saved with the project.
 
 ## Downloads
-- `AudioVisualizer-0.77-windows.zip` - VST3, CLAP, standalone `.exe`
-- `AudioVisualizer-0.77-macos.zip` - VST3, AU, CLAP, standalone `.app` (universal: Apple silicon + Intel)
-- `AudioVisualizer-0.77-linux.zip` - VST3, CLAP, standalone
+- `AudioVisualizer-0.78-windows.zip` - VST3, CLAP, standalone `.exe`
+- `AudioVisualizer-0.78-macos.zip` - VST3, AU, CLAP, standalone `.app` (universal: Apple silicon + Intel)
+- `AudioVisualizer-0.78-linux.zip` - VST3, CLAP, standalone
 
 ## Notes
 - The macOS build is **not signed or notarized**. After copying it, run `xattr -dr com.apple.quarantine <file>` on the plugin or app, or right-click > Open.
