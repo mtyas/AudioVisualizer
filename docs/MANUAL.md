@@ -49,10 +49,10 @@ Then rescan plugins in your DAW. The plugin is called **AudioVisualizer** (vendo
 
 ## 2. Your first five minutes
 
-1. **Open Output.** The picture appears in its own window. It starts **on top of other windows**.
+1. The picture runs in the **top left corner**. Click **Window** to see it in a window of its own, which starts **on top of other windows**, or double-click the small picture for full screen.
 2. **Pick a preset** from the top bar (or use `<` and `>`). There are 42.
 3. Play something. The picture moves with the sound.
-4. Open **Compose** and change a few sliders. Everything you do is undoable (`Ctrl+Z`).
+4. Open **Compose** and change a few sliders. Or **drag the small picture**: it moves whatever the selected layer has to move. Everything you do can be undone (`Ctrl+Z`, on a Mac `Cmd+Z`).
 5. Open **Animate** or **right-click a slider** to make *anything* react to sound, MIDI or motion.
 6. Happy? Click **Save…** to keep it as your own preset.
 
@@ -62,37 +62,41 @@ Then rescan plugins in your DAW. The plugin is called **AudioVisualizer** (vendo
 
 | Area | What it does |
 |---|---|
-| **Top bar** | Undo / Redo · preset picker (`<` `>` Save… Init) · **search** (`Ctrl+F`) · **Always on top** · **Open Output** · **Fullscreen** · **Export…** makes a video file · **`?`** quick tour |
-| **Left rail: Workflow** | The five pages, in the order you'd normally use them |
-| **Left rail: Input levels** | Live spectrum of what the plugin hears, plus a dot that flashes on transients |
-| **Left rail: Macros** | Eight free knobs (M1–M8). Use them as modulation sources, or automate them in your DAW, where they appear as *Macro 1* to *Macro 8* |
-| **Left rail: About & support** | Credits and links (also opens when you click the logo) |
-| **Status bar** | What just happened, plus tempo, MIDI, camera and frame-rate indicators |
+| **Top bar** | Undo / Redo · preset picker (`<` `>` Save… Init) · **search** (`Ctrl+F`) · **Export video…** · **Help** (a quick tour) · **About** |
+| **Picture** | The live picture. **Drag** it to move the selected layer (turn the camera, move the text, morph the shader…), turn the **wheel** to size it, **double-click** for full screen, **right-click** to switch it off. A larger window makes it larger |
+| **Window · Full screen · On top** | The output window for your audience, see below |
+| **The five pages** | In the order you'd normally use them |
+| **Input** | Live spectrum of what the plugin hears, plus a dot that flashes on hits. Click it for the audio input settings |
+| **Macros** | Eight free knobs. Use them as modulation sources (right-click one), or automate them in your DAW, where they appear as *Macro 1* to *Macro 8* |
+| **Status bar** | What just happened, plus tempo, MIDI, camera and frame-rate lights |
+
+The size of the window and the page you were on are saved with your project.
 
 **Tips for finding things**
 
 - Press **`Ctrl+F`** and type a word ("bloom", "font", "mirror"). Pick a result and the app jumps to it and highlights it.
 - **Hover** any control for a tooltip with its range and default.
-- **Double-click** a slider to reset it. **Right-click** it to modulate it.
-- A little **amber bar** on a slider shows its live, modulated value.
+- Values show real units. **Click a number to type** one, hold **Shift** while dragging for fine steps.
+- **Double-click** a slider to reset it. **Right-click** it to modulate it, or to see and remove what moves it.
+- **Amber always means movement:** on a slider it shows how far, and where, the setting is being moved right now. Settings that do nothing at the moment are drawn faint.
 
 ![Search](img/ui_search.png)
 
 ## 4. The output window
 
-Click **Open Output** to see the visuals in their own window.
+Click **Window** under the small picture to see the visuals in their own window.
 
 | Control | What it does |
 |---|---|
-| **Always on top** | Keeps the window above everything, including your DAW. On by default. Press **`T`** in the output window to toggle |
-| **Fullscreen** | Fills the screen. **`F11`** or **`Alt+Enter`** toggles, **`Esc`** leaves |
+| **On top** | Keeps the window above everything, including your DAW. On by default. Press **`T`** in the output window to toggle |
+| **Full screen** | Fills the screen. **`F11`** or **`Alt+Enter`** toggles, **`Esc`** leaves |
 | **Mouse** | Position and button become modulation sources: `mouse.x`, `mouse.y`, `mouse.down` |
 
 You can drag the window to a second monitor or a projector and go fullscreen there.
 
 ### Exporting a video
 
-Click **Export…** to turn a look into a video file. It is made frame by frame, so it is perfectly smooth at any size, however fast your computer is, and exporting the same thing twice gives the same video.
+Click **Export video…** to turn a look into a video file. It is made frame by frame, so it is perfectly smooth at any size, however fast your computer is, and exporting the same thing twice gives the same video.
 
 1. **Sound:** either press **Record** and play your song in the DAW (up to 10 minutes; the sound, sidechains, MIDI, song position and macro automation are all kept), or choose an audio file and its tempo.
 2. **Size:** Full HD, 4K, 1440p, 720p, vertical, square or portrait, at 24 to 60 frames per second.
@@ -113,11 +117,11 @@ The look is taken as it is when you start the export, and you can keep working w
 The **layer stack** is on the left. **The top row draws on top.** Each row has:
 
 - a **switch** to show or hide the layer,
-- **▲ ▼** arrows to reorder it,
-- a **blend mode** (how it mixes with what's below) and an **opacity** slider,
+- **▲ ▼** arrows to reorder it (or drag the row),
+- a **blend mode** (how it mixes with what's below) and an **opacity** in percent,
 - an **✕** to remove it (layers you added; the original five stay).
 
-Click **+ Add layer…** to add up to **13 layers**. You choose the kind each time.
+Click **+ Add layer** to add up to **13 layers**. You choose the kind each time.
 
 ### Layer kinds
 
@@ -198,26 +202,26 @@ Effects applied to the whole picture, after the layers are combined.
 
 ![Animate page](img/ui_animate.png)
 
-**Sources** make signals. The **matrix** connects a source to a setting ("destination").
+**Sources** make signals. The list below them, **What moves what**, connects a source to a setting.
 
 ### The quick way
 
-**Right-click any slider** → choose a source. A route is created with a sensible amount, and the slider shows an amber bar for the live value. Fine-tune it later on the Animate page.
+**Right-click any slider** → choose a source. A row is made with a sensible amount, and amber on the slider shows how it moves. Fine-tune it later on the Animate page.
 
-### The matrix
+### What moves what
 
-Each row sends one source to one setting:
+Each row lets one source move one setting:
 
 | Column | Meaning |
 |---|---|
-| **On** | Enable the route |
-| **Source** | What to listen to |
-| **Scaled by** | Optional second source that multiplies the first (leave as *Direct*) |
-| **Destination** | The setting that moves |
-| **Amount** | How far it moves, as a fraction of the setting's range (negative inverts) |
-| **Curve** | Shapes the response (below 1 = more sensitive, above 1 = only big hits) |
-| **Bipolar** | Moves the setting both up and down around its base value |
-| **Level** | Live meter of the route's output |
+| *(switch)* | The row on or off |
+| **Source** | What does the moving |
+| **Only while** | Optional second source that decides how much gets through, for example the mod wheel (*Always*: everything) |
+| **Setting it moves** | The setting |
+| **Amount** | How far it moves, as a share of the setting's range. Below zero it moves the other way |
+| **Response** | Drag the little curve: below 1 weak signals count too, above 1 only strong ones |
+| **+ and -** | Moves the setting both up and down around where you left it |
+| **Now** | How much it moves it at this moment |
 
 Only settings from layers that exist are offered as destinations.
 
@@ -248,16 +252,16 @@ Only settings from layers that exist are offered as destinations.
 
 Use the tabs above the matrix:
 
-- **Envelopes (4):** attack / decay / sustain / release, triggered by *audio transient*, *MIDI gate*, *host beat*, *bass threshold* or *auto loop*.
-- **LFOs (4):** sine, triangle, saw, ramp, square, sample & hold, smooth random, exp pulse. Free rate or **tempo-synced**.
-- **Chaos:** Lorenz, Rössler, Duffing and drift generators with a live phase scope.
-- **Sequencers (2):** 16 steps, glide, direction (forward, reverse, ping-pong, random), tempo sync.
-- **Audio input:** choose what is analysed (**Mid, Side, L, R, Sidechain 1, Sidechain 2**), an optional low / high / band-pass filter, attack and release, and transient sensitivity. The beat and the key it hears are shown at the top right.
+- **Envelopes (4):** started *on each hit*, *while a MIDI note is held*, *on the DAW's beat*, *when the bass is loud* or *over and over*. **Drag the circles in the picture:** the top of the attack, the end of the decay (also the sustain level) and the end of the release. **Starts above** sets how strong a hit, or how loud the bass, must be.
+- **LFOs (4):** sine, triangle, falling and rising saw, square, random steps, smooth random and pulse. Free rate or in **tempo**. **Drag the picture** up or down for the depth, sideways for where the round starts.
+- **Chaos:** Lorenz, Rössler, Duffing and drift generators, with the path and the level of every output.
+- **Sequencers (2):** draw the steps with the mouse. 1 to 16 **steps** are played (sequencer 2 begins with 8), with glide, a direction (forwards, backwards, back and forth, random), and in tempo or at a free rate.
+- **Audio input:** choose what is listened to (middle, sides, left, right, sidechain 1 or 2) and an optional filter, whose **dot you can drag** over the live spectrum; attack and release of the sound envelope, and how much hits must stand out. The tempo and key it hears are shown above the spectrum.
 - **OSC & lights:** talk to other programs and to stage lights (see below).
 
 ### Following the beat of the music
 
-Playing live, in the standalone app or with a DAW that doesn't know the tempo? Switch on **Tempo clocks follow the beat of the music** on the *Audio input* tab. The tempo clocks, tempo-synced LFOs and sequencers, beat envelopes and loop sync then follow what is heard.
+Playing live, in the standalone app or with a DAW that doesn't know the tempo? Switch on **Follow the beat of the music** on the *Audio input* tab. The tempo clocks, tempo-synced LFOs and sequencers, beat envelopes and loop sync then follow what is heard.
 
 - It takes about four to eight seconds of a steady beat between 60 and 200 BPM. Until then, and when the beat stops, everything keeps to the DAW's tempo.
 - Very slow or fast music may be counted at double or half speed: 174 BPM often comes out as 87.
@@ -276,13 +280,13 @@ Playing live, in the standalone app or with a DAW that doesn't know the tempo? S
 |---|---|
 | `/macro/1` … `/macro/8` | Moves a macro |
 | `/osc/1` … `/osc/8` | Sets the source `osc.1` … `osc.8` |
-| `/param/post.bloom` | Sets a setting, by the name in brackets in the matrix's destination list |
+| `/param/post.bloom` | Sets a setting. Hover a setting in the *What moves what* list to see its address |
 | `/preset 12` | Loads the preset with that number |
 | `/preset/next`, `/preset/previous` | Moves through the presets |
 
 ### Lights: DMX over Art-Net
 
-Sends sixteen DMX channels to an Art-Net node or a lighting program, each following a source you pick. Give the address of the node, the universe (from 0) and the first DMX channel. Lights go dark when you switch it off or close the project.
+Sends sixteen DMX channels to an Art-Net node or a lighting program, each following a source you pick, with its level shown underneath. Give the address of the node, the universe (from 0) and the first DMX channel. Lights go dark when you switch it off or close the project.
 
 These settings are saved with your project, not in presets, and are all off to begin with. The first time you send to another computer, macOS may ask whether your DAW may use the local network. Allow it, or nothing arrives.
 
@@ -290,19 +294,19 @@ These settings are saved with your project, not in presets, and are all off to b
 
 ![Patch page](img/ui_patch.png)
 
-For behaviour the matrix can't express. Drag from a node's output dot to another node's input dot; right-click a pin to disconnect.
+For behaviour the *What moves what* list can't express. Drag from a node's output dot to another node's input dot; right-click a dot to disconnect. Click a node to edit it on the right, where you also see its value over the last seconds; `Delete` removes it.
 
 | Node | Purpose |
 |---|---|
 | **Source** | Reads any source signal |
-| **Constant** | A fixed number |
-| **Remap** | Map an input range to an output range (with a curve) |
+| **Fixed value** | A fixed number (from saved projects and imported graphs) |
+| **Remap** | Turns one range into another, with a bend shown as a curve |
 | **Smooth** | Attack / release smoothing |
 | **Math** | Add, subtract, multiply, min, max |
 | **LFO** | A tiny oscillator |
 | **Script** | A short formula, with a state variable |
 | **WASM** | A sandboxed WebAssembly module (see `ContentPack/Scripts`) |
-| **Sink** | Sends the value to a named setting |
+| **Setting** | Moves the setting you choose |
 
 **Script nodes** use variables `x`, `y` (the two inputs), `t`, `dt`, `a b c d` (node knobs), `rms`, `env`, `trans`, `beat` and `s` (state kept between frames), and functions `sin cos tan abs sqrt floor fract exp min max pow step clamp mix smoothstep`. Example: `s = s * 0.92 + x * 0.08` then `out = sin(t * a + s * 6.283) * b`.
 
@@ -311,7 +315,7 @@ For behaviour the matrix can't express. Drag from a node's output dot to another
 ![Library page](img/ui_library.png)
 
 - **42 factory presets** in categories (3D & Geometry, Shaders & 2D, Webcam & Interactive, Live Looper & Glitch, Text & VJ, Chaos & Generative, MIDI Performance). Search by name or tag.
-- **Save…** stores your own preset (name, category, tags, description) in `Documents/AudioVisualizer/Presets` as `.avpreset`.
+- **Save…**, or **Save as my own** on this page, stores your own preset (name, category, tags, description) in `Documents/AudioVisualizer/Presets` as `.avpreset`.
 - **Export / Import** a single preset file to share it.
 - **MIDI program changes pick presets** (off by default, saved with your project): switch looks at exact places in your song. Program 1 is the first preset in the full list; your own come after the factory ones and show their number.
 - A preset stores **everything**: layers and their kinds, settings, text and fonts, effects, modulation, node graph and shader code.

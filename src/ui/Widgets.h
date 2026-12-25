@@ -2,14 +2,14 @@
 #include "Theme.h"
 #include <functional>
 
-// A card that groups related parameter rows (and any extra full-width components such as
-// buttons) under a titled header with a one-line explanation.
-class ParamGroup final : public juce::Component
+// A card with related parameter rows and any other full-width rows (buttons, editors). Hover the title for an explanation.
+class ParamGroup final : public juce::Component, public juce::SettableTooltipClient
 {
 public:
-    ParamGroup (Engine& e, juce::String groupTitle, juce::String groupHint = {},
-                juce::Colour accentColour = avtheme::accentCyan)
-        : engine (e), title (std::move (groupTitle)), hint (std::move (groupHint)), accent (accentColour) {}
+    ParamGroup (Engine& e, juce::String groupTitle, const juce::String& hint = {}) : engine (e), title (std::move (groupTitle))
+    {
+        setTooltip (hint);
+    }
 
     ParamControl* addParam (const juce::String& id, const juce::String& label = {}, juce::StringArray choices = {})
     {
@@ -17,16 +17,16 @@ public:
         addAndMakeVisible (*c);
         auto* raw = c.get();
         owned.push_back (std::move (c));
-        rows.push_back ({ { raw }, {}, rowHeight });
+        rows.push_back ({ { raw }, {}, rowHeight, true });
         return raw;
     }
 
     // Full-width row of existing components (not owned). Weights default to equal widths.
-    void addRow (std::vector<juce::Component*> comps, int height = 30, std::vector<float> weights = {})
+    void addRow (std::vector<juce::Component*> comps, int height = 28, std::vector<float> weights = {})
     {
         for (auto* c : comps)
             addAndMakeVisible (c);
-        rows.push_back ({ std::move (comps), std::move (weights), height });
+        rows.push_back ({ std::move (comps), std::move (weights), height, false });
     }
 
     ParamControl* find (const juce::String& id) const
@@ -37,12 +37,17 @@ public:
         return nullptr;
     }
 
+    int numParams() const { return (int) owned.size(); }
+    // Rows open up a little when the page has room to spare; a tall row (an editor) takes what it is given
+    void setSpare (int perParam, int forTallRow) { spare = perParam; tallSpare = forTallRow; }
+    bool hasTallRow() const { for (auto& r : rows) if (r.height > 200) return true; return false; }
+
     int getPreferredHeight() const
     {
-        int h = headerHeight() + 8;
+        int h = avtheme::cardHeader + 4;
         for (auto& r : rows)
-            h += r.height + rowGap;
-        return h + 6;
+            h += heightOf (r) + rowGap;
+        return h + 8;
     }
 
     void syncFromEngine()
@@ -51,18 +56,15 @@ public:
             c->syncFromEngine();
     }
 
-    void paint (juce::Graphics& g) override
-    {
-        avtheme::drawCard (g, getLocalBounds(), title, accent, hint);
-    }
+    void paint (juce::Graphics& g) override { avtheme::drawCard (g, getLocalBounds(), title); }
 
     void resized() override
     {
         auto r = getLocalBounds().reduced (12, 0);
-        r.removeFromTop (headerHeight() + 8);
+        r.removeFromTop (avtheme::cardHeader + 4);
         for (auto& row : rows)
         {
-            auto line = r.removeFromTop (row.height);
+            auto line = r.removeFromTop (heightOf (row));
             r.removeFromTop (rowGap);
             if (row.comps.size() == 1)
             {
@@ -85,19 +87,19 @@ public:
     }
 
 private:
-    struct Row { std::vector<juce::Component*> comps; std::vector<float> weights; int height; };
+    struct Row { std::vector<juce::Component*> comps; std::vector<float> weights; int height; bool param; };
+    int heightOf (const Row& r) const { return r.height + (r.param ? spare : r.height > 200 ? tallSpare : 0); }
 
-    int headerHeight() const { return hint.isNotEmpty() ? 58 : 32; }
-
-    static constexpr int rowHeight = 30, rowGap = 2;
+    static constexpr int rowHeight = 26, rowGap = 2;
     Engine& engine;
-    juce::String title, hint;
-    juce::Colour accent;
+    juce::String title;
+    int spare = 0, tallSpare = 0;
     std::vector<std::unique_ptr<ParamControl>> owned;
     std::vector<Row> rows;
 };
 
-// Scrollable page that flows ParamGroups into as many columns as fit (shortest column first).
+// Page of cards in as many columns as fit (each card goes to the shortest column), opened up to fill the height.
+// It scrolls when they don't fit.
 class FlowPanel final : public juce::Component
 {
 public:
@@ -123,23 +125,9 @@ public:
 
     void relayout()
     {
-        const int pad = 6, gap = 8;
-        const int w = juce::jmax (200, getWidth() - viewport.getScrollBarThickness() - 2);
-        const int cols = juce::jmax (1, (w - pad) / (minColumnWidth + gap));
-        const int colW = (w - pad * 2 - gap * (cols - 1)) / cols;
-
-        std::vector<int> heights ((size_t) cols, pad);
-        for (auto* g : groups)
-        {
-            size_t best = 0;
-            for (size_t c = 1; c < heights.size(); ++c)
-                if (heights[c] < heights[best])
-                    best = c;
-            const int ph = g->getPreferredHeight();
-            g->setBounds (pad + (int) best * (colW + gap), heights[best], colW, ph);
-            heights[best] += ph + gap;
-        }
-        content.setSize (w, *std::max_element (heights.begin(), heights.end()) + pad);
+        const int gap = 8;
+        if (! place (juce::jmax (200, getWidth()), gap))                                          // everything fits
+            place (juce::jmax (200, getWidth() - viewport.getScrollBarThickness() - 4), gap);     // room for the scroll bar
     }
 
     void syncFromEngine()
@@ -159,7 +147,59 @@ public:
 private:
     struct Content final : public juce::Component {};
 
-    static constexpr int minColumnWidth = 340;
+    bool place (int w, int gap)
+    {
+        // The fewest columns that show everything: the page is filled, and nothing is wider than it needs to be
+        const int most = juce::jlimit (1, juce::jmax (1, (int) groups.size()), (w + gap) / (minColumnWidth + gap));
+        int cols = 1;
+        while (cols < most && ((w - gap * (cols - 1)) / cols > maxColumnWidth || tallestOf (cols, gap) > getHeight()))
+            ++cols;
+        const int colW = (w - gap * (cols - 1)) / cols;
+        std::vector<std::vector<ParamGroup*>> columns ((size_t) cols);
+        std::vector<int> heights ((size_t) cols, -gap);
+        for (auto* g : groups)
+        {
+            g->setSpare (0, 0);
+            const auto best = (size_t) std::distance (heights.begin(), std::min_element (heights.begin(), heights.end()));
+            columns[best].push_back (g);
+            heights[best] += g->getPreferredHeight() + gap;
+        }
+        const int tallest = heights.empty() ? 0 : *std::max_element (heights.begin(), heights.end());
+        const bool fits = tallest <= getHeight();
+        const int target = fits ? getHeight() : tallest;
+        for (int c = 0; c < cols; ++c)
+        {
+            int params = 0;
+            bool tall = false;
+            for (auto* g : columns[(size_t) c]) { params += g->numParams(); tall = tall || g->hasTallRow(); }
+            const int room = target - heights[(size_t) c];
+            const int each = tall || params == 0 ? 0 : juce::jmin (18, room / params);
+            int y = 0;
+            for (auto* g : columns[(size_t) c])
+            {
+                g->setSpare (each, g->hasTallRow() ? room : 0);
+                const int h = g->getPreferredHeight();
+                g->setBounds (c * (colW + gap), y, colW, h);
+                g->resized(); // the rows may have moved although the card has not
+                y += h + gap;
+            }
+        }
+        content.setSize (w, juce::jmax (target, 1));
+        return fits;
+    }
+
+    int tallestOf (int cols, int gap)
+    {
+        std::vector<int> heights ((size_t) cols, -gap);
+        for (auto* g : groups)
+        {
+            g->setSpare (0, 0);
+            *std::min_element (heights.begin(), heights.end()) += g->getPreferredHeight() + gap;
+        }
+        return *std::max_element (heights.begin(), heights.end());
+    }
+
+    static constexpr int minColumnWidth = 320, maxColumnWidth = 640;
     juce::Viewport viewport;
     Content content;
     std::vector<ParamGroup*> groups;
@@ -174,10 +214,7 @@ public:
     void paint (juce::Graphics& g) override
     {
         auto r = getLocalBounds().toFloat();
-        g.setColour (avtheme::bgDark);
-        g.fillRoundedRectangle (r, 6.0f);
-        g.setColour (avtheme::borderSoft);
-        g.drawRoundedRectangle (r.reduced (0.5f), 6.0f, 1.0f);
+        avtheme::drawWell (g, r);
         if (painter)
             painter (g, r);
     }

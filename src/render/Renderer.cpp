@@ -525,6 +525,11 @@ void Renderer::openGLContextClosing()
     for (auto& f : bloom) f.release();
     output.release();
     for (auto& m : meshes) m.release();
+    for (auto& r : readbacks)
+    {
+        if (r.buffer != 0) glDeleteBuffers (1, &r.buffer);
+        r = {};
+    }
     if (vao != 0) glDeleteVertexArrays (1, &vao);
     vao = 0;
     width = height = 0;
@@ -808,6 +813,51 @@ void Renderer::readOutput (uint8_t* bgra) const
     glReadPixels (0, 0, output.w, output.h, GL_BGRA, GL_UNSIGNED_INT_8_8_8_8_REV, bgra);
 }
 
+void Renderer::sendPreview()
+{
+    auto& next = readbacks[readbackAt];
+    if (next.buffer == 0)
+        glGenBuffers (1, &next.buffer);
+    glBindBuffer (GL_PIXEL_PACK_BUFFER, next.buffer);
+    if (next.w != output.w || next.h != output.h)
+    {
+        glBufferData (GL_PIXEL_PACK_BUFFER, (GLsizeiptr) output.w * output.h * 4, nullptr, GL_STREAM_READ);
+        next.w = output.w;
+        next.h = output.h;
+    }
+    readOutput (nullptr);
+    next.filled = true;
+    readbackAt = 1 - readbackAt;
+
+    auto& ready = readbacks[readbackAt]; // the one before
+    if (ready.filled)
+    {
+        glBindBuffer (GL_PIXEL_PACK_BUFFER, ready.buffer);
+        const auto bytes = (size_t) (ready.w * ready.h) * 4;
+        if (const auto* pixels = static_cast<const uint8_t*> (glMapBufferRange (GL_PIXEL_PACK_BUFFER, 0, (GLsizeiptr) bytes, GL_MAP_READ_BIT)))
+        {
+            juce::Image image (juce::Image::ARGB, ready.w, ready.h, false);
+            {
+                const juce::Image::BitmapData to (image, juce::Image::BitmapData::writeOnly);
+                for (int y = 0; y < ready.h; ++y)
+                {
+                    const auto* from = pixels + (size_t) (ready.h - 1 - y) * (size_t) ready.w * 4;
+                    for (int x = 0; x < ready.w; ++x, from += 4)
+                        reinterpret_cast<juce::PixelARGB*> (to.getPixelPointer (x, y))->setARGB (255, from[2], from[1], from[0]);
+                }
+            }
+            glUnmapBuffer (GL_PIXEL_PACK_BUFFER);
+            {
+                const juce::ScopedLock sl (engine.preview.lock);
+                engine.preview.image = image;
+            }
+            ++engine.preview.version;
+        }
+    }
+    glBindBuffer (GL_PIXEL_PACK_BUFFER, 0);
+    glBindFramebuffer (GL_FRAMEBUFFER, (GLuint) context.getFrameBufferID());
+}
+
 void Renderer::drawOutput (int x, int y, int w, int h)
 {
     glBindFramebuffer (GL_FRAMEBUFFER, (GLuint) context.getFrameBufferID());
@@ -835,7 +885,14 @@ void Renderer::renderOpenGL()
     const bool offline = offlineW > 0;
     GLint vp[4];
     glGetIntegerv (GL_VIEWPORT, vp);
-    const int W = offline ? offlineW : juce::jmax (1, vp[2]), H = offline ? offlineH : juce::jmax (1, vp[3]);
+    const bool small = preview == Preview::only;
+    if (preview != Preview::none)
+    {
+        const bool large = engine.preview.large.load (std::memory_order_relaxed);
+        previewW = large ? 768 : 480;
+        previewH = previewW * 9 / 16;
+    }
+    const int W = offline ? offlineW : small ? previewW : juce::jmax (1, vp[2]), H = offline ? offlineH : small ? previewH : juce::jmax (1, vp[3]);
     if (W != width || H != height)
         resize (W, H);
 
@@ -1178,7 +1235,9 @@ void Renderer::renderOpenGL()
     }
 
     // ---- Final Master Grading & Composite ----
-    if (offline)
+    if (small && output.w != W)
+        output.create (W, H, false);
+    if (offline || small)
         output.bind();
     else
     {
@@ -1208,6 +1267,21 @@ void Renderer::renderOpenGL()
         bindTex (0, fbDst.tex);
         bindTex (1, bloom[0].tex);
         drawFullscreen();
+        if (small || (preview == Preview::copy && now - lastPreview > 0.06))
+        {
+            lastPreview = now;
+            if (! small) // once more, small, in the shape of the window
+            {
+                const int pw = W >= H ? previewW : juce::jmax (1, previewH * W / H), ph = W >= H ? juce::jmax (1, previewW * H / W) : previewH;
+                if (output.w != pw || output.h != ph)
+                    output.create (pw, ph, false);
+                output.bind();
+                bindTex (0, fbDst.tex);
+                bindTex (1, bloom[0].tex);
+                drawFullscreen();
+            }
+            sendPreview();
+        }
     }
     glActiveTexture (GL_TEXTURE0);
 

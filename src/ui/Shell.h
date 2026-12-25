@@ -1,12 +1,25 @@
 #pragma once
 #include "Theme.h"
 
-// Left-rail navigation item: step number, title and one-line description.
+inline void drawLogo (juce::Graphics& g, juce::Rectangle<float> r)
+{
+    using namespace avtheme;
+    g.setColour (accentMain);
+    g.fillRoundedRectangle (r, r.getWidth() * 0.27f);
+    g.setColour (bgDark);
+    const float bars[] = { 0.45f, 0.8f, 0.6f, 0.95f, 0.5f }, w = r.getWidth() / 32.0f;
+    for (int i = 0; i < 5; ++i)
+    {
+        const float h = 20.0f * w * bars[i];
+        g.fillRoundedRectangle (r.getX() + (5.6f + (float) i * 4.6f) * w, r.getCentreY() - h * 0.5f, 2.8f * w, h, 1.4f * w);
+    }
+}
+
+// Left-rail navigation item: title and what is found there
 class NavButton final : public juce::Button
 {
 public:
-    NavButton (const juce::String& number, const juce::String& title, const juce::String& subtitle, juce::Colour accentColour)
-        : juce::Button (title), num (number), heading (title), sub (subtitle), accent (accentColour)
+    NavButton (const juce::String& title, const juce::String& subtitle) : juce::Button (title), heading (title), sub (subtitle)
     {
         setMouseCursor (juce::MouseCursor::PointingHandCursor);
     }
@@ -15,47 +28,111 @@ public:
     {
         using namespace avtheme;
         const bool on = getToggleState();
-        auto r = getLocalBounds().toFloat().reduced (8.0f, 2.0f);
+        const auto r = getLocalBounds().toFloat().reduced (0.0f, 1.5f);
+        if (on || hot)
+        {
+            g.setColour (on ? accentMain.withAlpha (0.13f) : juce::Colours::white.withAlpha (0.04f));
+            g.fillRoundedRectangle (r, 6.0f);
+        }
         if (on)
         {
-            g.setColour (accent.withAlpha (0.13f));
-            g.fillRoundedRectangle (r, 8.0f);
-            g.setColour (accent);
-            g.fillRoundedRectangle (r.getX(), r.getY() + 9.0f, 3.0f, r.getHeight() - 18.0f, 1.5f);
+            g.setColour (accentMain);
+            g.fillRoundedRectangle (r.getX(), r.getY() + 8.0f, 3.0f, r.getHeight() - 16.0f, 1.5f);
         }
-        else if (hot)
-        {
-            g.setColour (juce::Colours::white.withAlpha (0.045f));
-            g.fillRoundedRectangle (r, 8.0f);
-        }
-
-        auto badge = juce::Rectangle<float> (r.getX() + 12.0f, r.getCentreY() - 12.0f, 24.0f, 24.0f);
-        if (on)
-        {
-            g.setColour (accent);
-            g.fillEllipse (badge);
-        }
-        else
-        {
-            g.setColour (border.brighter (0.25f));
-            g.drawEllipse (badge.reduced (0.5f), 1.2f);
-        }
-        g.setColour (on ? bgDark : textMuted);
-        g.setFont (font (12.0f, true));
-        g.drawText (num, badge.toNearestInt(), juce::Justification::centred);
-
-        auto labels = r.withTrimmedLeft (46.0f).reduced (0.0f, 6.0f);
+        auto row = getLocalBounds().withTrimmedLeft (14).withTrimmedRight (6);
         g.setColour (on ? textBright : textNormal);
         g.setFont (font (14.0f, true));
-        g.drawText (heading, labels.removeFromTop (labels.getHeight() * 0.5f).toNearestInt(), juce::Justification::bottomLeft);
+        g.drawText (heading, row.removeFromLeft (70), juce::Justification::centredLeft);
         g.setColour (textMuted);
-        g.setFont (font (11.0f));
-        g.drawText (sub, labels.toNearestInt(), juce::Justification::topLeft);
+        g.setFont (font (11.5f));
+        g.drawText (sub, row, juce::Justification::centredLeft, true);
     }
 
 private:
-    juce::String num, heading, sub;
-    juce::Colour accent;
+    juce::String heading, sub;
+};
+
+// The sixteen bands of the sound, and a dot that lights on hits. Repaints only when something moved.
+class LevelsView final : public juce::Component, public juce::SettableTooltipClient
+{
+public:
+    LevelsView() { setMouseCursor (juce::MouseCursor::PointingHandCursor); }
+    std::function<void()> onClick;
+
+    void show (const float* bands, float hit)
+    {
+        bool moved = false;
+        for (int i = 0; i < 16; ++i)
+            moved = set (shown[i], juce::roundToInt (juce::jlimit (0.0f, 1.0f, bands[i]) * (float) (getHeight() - 10) * 2.0f)) || moved;
+        if (set (shownHit, juce::roundToInt (juce::jlimit (0.0f, 1.0f, hit) * 20.0f)) || moved)
+            repaint();
+    }
+
+    void paint (juce::Graphics& g) override
+    {
+        const auto r = getLocalBounds().toFloat();
+        avtheme::drawWell (g, r);
+        const float w = (r.getWidth() - 14.0f) / 16.0f;
+        for (int i = 0; i < 16; ++i)
+        {
+            const float h = juce::jmax (1.0f, (float) shown[i] * 0.5f);
+            g.setColour (avtheme::accentMain.withAlpha (shown[i] > 0 ? 0.9f : 0.3f));
+            g.fillRect (r.getX() + 7.0f + (float) i * w, r.getBottom() - 5.0f - h, w - 2.0f, h);
+        }
+        g.setColour (avtheme::accentMod.withAlpha (0.15f + 0.85f * (float) shownHit / 20.0f));
+        g.fillEllipse (r.getRight() - 13.0f, r.getY() + 6.0f, 7.0f, 7.0f);
+    }
+
+    void mouseUp (const juce::MouseEvent& e) override { if (onClick && contains (e.getPosition())) onClick(); }
+
+private:
+    static bool set (int& a, int b) { return std::exchange (a, b) != b; }
+    int shown[16] {}, shownHit = 0;
+};
+
+// What just happened, and what is connected
+class StatusBar final : public juce::Component
+{
+public:
+    struct Chip
+    {
+        juce::String text;
+        bool on;
+        bool operator== (const Chip& o) const { return on == o.on && text == o.text; }
+    };
+
+    void show (const juce::String& t, const std::vector<Chip>& c)
+    {
+        if (t == text && c == chips)
+            return;
+        text = t;
+        chips = c;
+        repaint();
+    }
+
+    void paint (juce::Graphics& g) override
+    {
+        using namespace avtheme;
+        g.fillAll (bgHeader);
+        g.setColour (border);
+        g.drawHorizontalLine (0, 0.0f, (float) getWidth());
+        auto r = getLocalBounds().withTrimmedLeft (14).withTrimmedRight (22); // the corner is for resizing
+        g.setFont (font (11.5f));
+        for (const auto& c : chips)
+        {
+            auto cell = r.removeFromRight (84);
+            g.setColour (c.on ? accentMain : textMuted.withAlpha (0.4f));
+            g.fillEllipse ((float) cell.getX() + 8.0f, (float) cell.getCentreY() - 3.0f, 6.0f, 6.0f);
+            g.setColour (c.on ? textNormal : textMuted);
+            g.drawText (c.text, cell.withTrimmedLeft (20), juce::Justification::centredLeft);
+        }
+        g.setColour (textNormal);
+        g.drawText (text, r, juce::Justification::centredLeft, true);
+    }
+
+private:
+    juce::String text;
+    std::vector<Chip> chips;
 };
 
 // Text field whose Up/Down keys steer the results list below it.
@@ -146,7 +223,7 @@ private:
         const auto& e = results[(size_t) row];
         if (selected)
         {
-            g.setColour (avtheme::accentCyan.withAlpha (0.16f));
+            g.setColour (avtheme::accentMain.withAlpha (0.16f));
             g.fillRoundedRectangle (0.0f, 1.0f, (float) w, (float) h - 2.0f, 6.0f);
         }
         g.setColour (avtheme::textBright);
@@ -211,10 +288,10 @@ public:
         setSize (500, 460);
         struct Item { const char* text; juce::uint32 col; const char* url; };
         static const Item items[] = {
-            { "Visit mtyas.com",                 0xff40d9ee, kWebsite },
-            { "Support me on Ko-fi",             0xffff5e5b, kKofi },
-            { "Source code on GitHub",           0xffa98bfb, kRepo },
-            { "Report a bug / request a feature", 0xfff7b93e, "https://github.com/mtyas/AudioVisualizer/issues" },
+            { "Visit mtyas.com",                 0xff8fb7bd, kWebsite },
+            { "Support me on Ko-fi",             0xffc4786c, kKofi },
+            { "Source code on GitHub",           0xff8b9297, kRepo },
+            { "Report a bug / request a feature", 0xff8b9297, "https://github.com/mtyas/AudioVisualizer/issues" },
         };
         for (const auto& it : items)
         {
@@ -231,21 +308,13 @@ public:
         auto r = getLocalBounds().reduced (26, 22);
 
         auto logo = juce::Rectangle<float> ((float) r.getX(), (float) r.getY(), 64.0f, 64.0f);
-        g.setGradientFill (juce::ColourGradient (accentCyan, logo.getX(), logo.getY(), accentPurple, logo.getRight(), logo.getBottom(), false));
-        g.fillRoundedRectangle (logo, 18.0f);
-        g.setColour (bgDark.withAlpha (0.85f));
-        const float bars[] = { 0.45f, 0.8f, 0.6f, 0.95f, 0.5f };
-        for (int i = 0; i < 5; ++i)
-        {
-            const float bh = 40.0f * bars[i];
-            g.fillRoundedRectangle (logo.getX() + 12.0f + (float) i * 8.6f, logo.getCentreY() - bh * 0.5f, 5.5f, bh, 2.5f);
-        }
+        drawLogo (g, logo);
 
         auto text = r.withTrimmedLeft (82);
         g.setColour (textBright);
         g.setFont (font (24.0f, true));
         g.drawText ("AudioVisualizer", text.removeFromTop (32), juce::Justification::centredLeft);
-        g.setColour (accentCyan);
+        g.setColour (accentMain);
         g.setFont (font (15.0f, true));
         g.drawText ("by mtyas", text.removeFromTop (22), juce::Justification::centredLeft);
         g.setColour (textMuted);
@@ -317,24 +386,17 @@ public:
                           r.removeFromTop (38), juce::Justification::topLeft, 2);
         r.removeFromTop (6);
 
-        struct Step { const char* n; const char* title; const char* body; juce::Colour c; };
+        struct Step { const char* title; const char* body; };
         const Step steps[] = {
-            { "1", "Compose", "Stack up to 13 layers of your choice: 3D scene, shader, spectrum, gradient, video, webcam, text. Reorder and blend them.", accentCyan },
-            { "2", "Style", "Effects on the whole picture: feedback trails, bloom, kaleidoscope, glitch and colour grade.", accentAmber },
-            { "3", "Animate", "Audio, MIDI, LFOs, envelopes, chaos and sequencers can drive any setting. Quick way: right-click a slider.", accentPurple },
-            { "4", "Patch", "Advanced. Wire signals through remap, smooth, math and script nodes for custom behaviour.", accentGreen },
-            { "5", "Library", "42 factory looks to start from. Save your own, import and export files.", accentRed },
+            { "Compose", "Stack up to 13 layers of your choice: 3D scene, shader, spectrum, gradient, video, webcam, text. Drag to reorder and blend them." },
+            { "Style", "Effects on the whole picture: feedback trails, bloom, kaleidoscope, glitch and colour grade." },
+            { "Animate", "Sound, MIDI, LFOs, envelopes, chaos and sequencers can move any setting. Quick way: right-click a slider." },
+            { "Patch", "Advanced. Wire signals through remap, smooth, math and script nodes for custom behaviour." },
+            { "Library", "42 factory presets to start from. Save your own, import and export files." },
         };
         for (const auto& s : steps)
         {
-            auto row = r.removeFromTop (58);
-            auto badge = juce::Rectangle<float> ((float) row.getX(), (float) row.getY() + 4.0f, 26.0f, 26.0f);
-            g.setColour (s.c);
-            g.fillEllipse (badge);
-            g.setColour (bgDark);
-            g.setFont (font (13.0f, true));
-            g.drawText (s.n, badge.toNearestInt(), juce::Justification::centred);
-            row.removeFromLeft (38);
+            auto row = r.removeFromTop (54);
             g.setColour (textBright);
             g.setFont (font (14.0f, true));
             g.drawText (s.title, row.removeFromTop (20), juce::Justification::centredLeft);
@@ -352,12 +414,13 @@ public:
         g.drawText ("Handy to know", r.removeFromTop (20), juce::Justification::centredLeft);
         g.setColour (textNormal);
         g.setFont (font (12.0f));
-        const char* tips[] = {
-            "Open Output shows the visuals in their own window. \"Always on top\" keeps it above your DAW; press T in that window to toggle it, F11 for fullscreen.",
-            "Double-click any slider to reset it. Ctrl+Z / Ctrl+Y undo and redo everything. Ctrl+F searches every setting.",
-            "The amber bar on a slider is the live modulated value, so you can see what your sources are doing.",
+        const juce::String tips[] = {
+            "The picture at the top left is live: drag it to move the selected layer, turn the wheel to size it. \"Window\" shows it on its own; there, T keeps it on top and F11 fills the screen.",
+            "Double-click any slider to reset it, hold Shift for fine moves, click its number to type. " + avtext::shortcut ("Z") + " and " + avtext::shortcut ("Y")
+                + " undo and redo everything, " + avtext::shortcut ("F") + " finds any setting.",
+            "Amber always means movement: the amber bar on a slider is where your sources have taken it right now.",
         };
-        for (auto* t : tips)
+        for (const auto& t : tips)
             g.drawFittedText (juce::String (juce::CharPointer_UTF8 ("\xe2\x80\xa2  ")) + t, r.removeFromTop (38), juce::Justification::topLeft, 2);
     }
 };

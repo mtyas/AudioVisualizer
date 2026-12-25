@@ -34,21 +34,6 @@ inline juce::String blurbFor (LayerType t)
     }
 }
 
-inline juce::Colour colourFor (LayerType t)
-{
-    switch (t)
-    {
-        case LayerType::Scene3D:   return avtheme::accentCyan;
-        case LayerType::Shader2D:  return avtheme::accentPurple;
-        case LayerType::VideoLoop: return avtheme::accentAmber;
-        case LayerType::WebcamFX:  return avtheme::accentGreen;
-        case LayerType::Text:      return avtheme::accentRed;
-        case LayerType::Spectrum:  return juce::Colour (0xff5b9dff);
-        case LayerType::Fill:      return juce::Colour (0xffff8fd0);
-        default:                   return avtheme::accentCyan;
-    }
-}
-
 inline const juce::StringArray& systemFonts()
 {
     static const juce::StringArray fonts = juce::Font::findAllTypefaceNames();
@@ -126,20 +111,19 @@ public:
                 fontPreview.repaint();
             }
         }
-        loopMeter.repaint();
-        poseScope.repaint();
-        motionMeter.repaint();
+        for (auto* strip : { &loopMeter, &poseScope, &motionMeter })
+            if (strip->isShowing())
+                strip->repaint();
     }
 
     void resized() override { flow.setBounds (getLocalBounds()); }
 
 private:
     bool legacy() const noexcept { return VisualState::isLegacyLayer (layerId); }
-    juce::Colour accent() const { return avlayers::colourFor (type); }
 
     ParamGroup& makeGroup (const juce::String& title, const juce::String& hint = {})
     {
-        groups.push_back (std::make_unique<ParamGroup> (engine, title, hint, accent()));
+        groups.push_back (std::make_unique<ParamGroup> (engine, title, hint));
         flow.addGroup (*groups.back());
         return *groups.back();
     }
@@ -309,13 +293,19 @@ private:
             src.addRow ({ &recLoopBtn, &clearLoopBtn });
             loopMeter.painter = [this] (juce::Graphics& g, juce::Rectangle<float> r)
             {
+                // Shows the loop's start and end, too
+                const float from = engine.visual.getBase (engine.visual.findParam ("video.inPoint")), to = engine.visual.getBase (engine.visual.findParam ("video.outPoint"));
+                g.setColour (avtheme::accentMain.withAlpha (0.18f));
+                g.fillRect (juce::Rectangle<float>::leftTopRightBottom (r.getX() + 2.0f + from * (r.getWidth() - 4.0f), r.getY() + 2.0f,
+                                                                       r.getX() + 2.0f + juce::jmax (from, to) * (r.getWidth() - 4.0f), r.getBottom() - 2.0f));
                 const float pos = engine.bus.get (engine.sLoopPos);
                 const bool rec  = engine.bus.get (engine.sLoopRec) > 0.5f;
-                g.setColour (rec ? avtheme::accentRed.withAlpha (0.8f) : avtheme::accentAmber.withAlpha (0.55f));
-                g.fillRoundedRectangle (r.reduced (2.0f).withWidth ((r.getWidth() - 4.0f) * juce::jlimit (0.0f, 1.0f, pos)), 4.0f);
+                g.setColour (rec ? avtheme::accentWarn.withAlpha (0.8f) : avtheme::accentMod);
+                if (rec) g.fillRoundedRectangle (r.reduced (2.0f).withWidth ((r.getWidth() - 4.0f) * juce::jlimit (0.0f, 1.0f, pos)), 4.0f);
+                else     g.fillRect (r.getX() + 1.0f + (r.getWidth() - 4.0f) * juce::jlimit (0.0f, 1.0f, pos), r.getY() + 2.0f, 2.0f, r.getHeight() - 4.0f);
                 g.setColour (avtheme::textBright);
                 g.setFont (avtheme::font (11.5f, true));
-                g.drawText (rec ? "RECORDING..." : "Loop playhead " + juce::String ((int) (pos * 100.0f)) + "%",
+                g.drawText (rec ? juce::String ("Recording...") : "Loop at " + juce::String ((int) (pos * 100.0f)) + " %",
                             r.toNearestInt(), juce::Justification::centred);
             };
             src.addRow ({ &loopMeter }, 26);
@@ -342,7 +332,7 @@ private:
     {
         if (legacy())
         {
-            auto& in = makeGroup ("Camera input", "Pick a camera. Hand, head and motion tracking feed the modulation sources (pose.*, cam.*).");
+            auto& in = makeGroup ("Camera input", "Pick a camera. Hand, head and movement tracking can move any setting: right-click a slider, then Body or Camera.");
             refreshCameraDevices();
             camDeviceBox.onChange = [this]
             {
@@ -384,13 +374,13 @@ private:
                 };
                 const auto pHead = mapPt (lm.headX, lm.headY), pTorso = mapPt (lm.torsoX, lm.torsoY);
                 const auto pLeft = mapPt (lm.leftHandX, lm.leftHandY), pRight = mapPt (lm.rightHandX, lm.rightHandY);
-                g.setColour (avtheme::accentCyan.withAlpha (0.75f));
+                g.setColour (avtheme::accentMain.withAlpha (0.75f));
                 g.drawLine (pHead.x, pHead.y, pTorso.x, pTorso.y, 2.0f);
                 g.drawLine (pTorso.x, pTorso.y, pLeft.x, pLeft.y, 2.0f);
                 g.drawLine (pTorso.x, pTorso.y, pRight.x, pRight.y, 2.0f);
-                g.setColour (avtheme::accentAmber);
+                g.setColour (avtheme::accentMod);
                 g.drawEllipse (pHead.x - 10.0f, pHead.y - 10.0f, 20.0f, 20.0f, 2.0f);
-                g.setColour (avtheme::accentGreen);
+                g.setColour (avtheme::accentMain);
                 g.fillEllipse (pLeft.x - 5.0f, pLeft.y - 5.0f, 10.0f, 10.0f);
                 g.fillEllipse (pRight.x - 5.0f, pRight.y - 5.0f, 10.0f, 10.0f);
             };
@@ -400,12 +390,12 @@ private:
             {
                 const auto lm = engine.camera.getLandmarks();
                 const float mot = engine.bus.get (engine.bus.find ("cam.motion"));
-                g.setColour (avtheme::accentGreen.withAlpha (0.5f));
+                g.setColour (avtheme::accentMain.withAlpha (0.5f));
                 g.fillRoundedRectangle (r.reduced (2.0f).withWidth ((r.getWidth() - 4.0f) * juce::jlimit (0.0f, 1.0f, mot)), 4.0f);
                 g.setColour (avtheme::textBright);
                 g.setFont (avtheme::font (11.0f));
-                g.drawText ("Motion  |  Spread " + juce::String (lm.handSpread, 2) + "  Lean " + juce::String (lm.bodyLean, 2)
-                            + "  Wave " + juce::String (lm.gestureWave, 2),
+                g.drawText ("Movement.   Hands apart " + avtext::number (lm.handSpread * 100.0f, 0) + " %   Lean " + avtext::number (lm.bodyLean * 100.0f, 0)
+                            + " %   Waving " + avtext::number (lm.gestureWave * 100.0f, 0) + " %",
                             r.toNearestInt(), juce::Justification::centred);
             };
             in.addRow ({ &motionMeter }, 26);
@@ -585,6 +575,14 @@ public:
         addBtn.setTooltip ("Add another layer. You choose what kind: 3D scene, 2D shader, spectrum analyzer, gradient, video, webcam or text.");
         addBtn.onClick = [this] { showAddMenu(); };
 
+        addChildComponent (switchOnBtn);
+        switchOnBtn.setTooltip ("This layer is off, so nothing you change here shows");
+        switchOnBtn.onClick = [this]
+        {
+            const auto id = engine.visual.getLayerPrefix (selectedLayer) + ".enabled";
+            engine.performUndoable ("Layer on", [this, id] { engine.visual.setBase (id, 1.0f); });
+        };
+
         refreshLayers();
         selectLayer (engine.visual.getLayerStack().ids[0]);
     }
@@ -626,68 +624,48 @@ public:
         if (auto* insp = inspectors[(size_t) selectedLayer].get())
             insp->syncFromEngine();
 
-        const bool on = engine.visual.getBase (engine.visual.getLayerPrefix (selectedLayer) + ".enabled") >= 0.5f;
-        if (on != lastEnabledShown)
-        {
-            lastEnabledShown = on;
-            repaint (getInspectorHeaderBounds());
-        }
+        switchOnBtn.setVisible (engine.visual.getBase (engine.visual.getLayerPrefix (selectedLayer) + ".enabled") < 0.5f);
     }
 
     void paint (juce::Graphics& g) override
     {
-        auto b = getLocalBounds();
-        auto left = b.removeFromLeft (kStackWidth);
-        avtheme::drawCard (g, left, "Layer stack", avtheme::accentCyan,
-                           "Top row draws on top. Switch layers on/off, reorder with the arrows, and set how each blends with what's below.");
+        avtheme::drawCard (g, getLocalBounds().removeFromLeft (kStackWidth), "Layers", "top is in front");
 
-        const auto hdr = getInspectorHeaderBounds();
-        const auto type = engine.visual.getLayerType (selectedLayer);
-        g.setColour (avlayers::colourFor (type));
-        g.fillRoundedRectangle ((float) hdr.getX() + 4.0f, (float) hdr.getY() + 6.0f, 4.0f, 34.0f, 2.0f);
+        auto head = getInspectorHeaderBounds().withTrimmedRight (switchOnBtn.isVisible() ? 160 : 0);
+        const auto title = avtheme::font (15.0f, true);
+        const auto name = engine.visual.getLayerName (selectedLayer);
+        const int w = juce::GlyphArrangement::getStringWidthInt (title, name) + 14;
         g.setColour (avtheme::textBright);
-        g.setFont (avtheme::font (17.0f, true));
-        g.drawText (engine.visual.getLayerName (selectedLayer), hdr.getX() + 18, hdr.getY() + 4, hdr.getWidth() - 220, 22, juce::Justification::centredLeft);
+        g.setFont (title);
+        g.drawText (name, head.removeFromLeft (w), juce::Justification::centredLeft);
         g.setColour (avtheme::textMuted);
         g.setFont (avtheme::font (12.0f));
-        g.drawText (avlayers::blurbFor (type), hdr.getX() + 18, hdr.getY() + 26, hdr.getWidth() - 24, 18, juce::Justification::centredLeft, true);
-
-        if (engine.visual.getBase (engine.visual.getLayerPrefix (selectedLayer) + ".enabled") < 0.5f)
-        {
-            auto chip = juce::Rectangle<float> ((float) hdr.getRight() - 186.0f, (float) hdr.getY() + 6.0f, 178.0f, 22.0f);
-            g.setColour (avtheme::accentAmber.withAlpha (0.16f));
-            g.fillRoundedRectangle (chip, 11.0f);
-            g.setColour (avtheme::accentAmber);
-            g.setFont (avtheme::font (11.5f, true));
-            g.drawText ("Layer is OFF - use its switch", chip.toNearestInt(), juce::Justification::centred);
-        }
+        g.drawText (avlayers::blurbFor (engine.visual.getLayerType (selectedLayer)), head, juce::Justification::centredLeft, true);
     }
 
     void resized() override
     {
-        auto b = getLocalBounds();
-        auto left = b.removeFromLeft (kStackWidth).reduced (10, 0);
-        left.removeFromTop (66); // card header incl. hint
-        addBtn.setBounds (left.removeFromTop (30));
-        left.removeFromTop (6);
+        auto left = getLocalBounds().removeFromLeft (kStackWidth).reduced (8, 0);
+        auto top = left.removeFromTop (avtheme::cardHeader + 6);
+        addBtn.setBounds (top.removeFromRight (92).withSizeKeepingCentre (92, 24));
         left.removeFromBottom (8);
         rowViewport.setBounds (left);
         layoutRows();
 
-        auto right = b.withTrimmedLeft (6);
-        right.removeFromTop (kInspectorHeader);
+        switchOnBtn.setBounds (getInspectorHeaderBounds().removeFromRight (150).withSizeKeepingCentre (150, 24));
+        const auto right = getLocalBounds().withTrimmedLeft (kStackWidth + 10).withTrimmedTop (kInspectorHeader);
         for (auto& i : inspectors)
             if (i != nullptr)
                 i->setBounds (right);
     }
 
 private:
-    static constexpr int kStackWidth = 300, kInspectorHeader = 52, kRowHeight = 78;
+    static constexpr int kStackWidth = 272, kInspectorHeader = 32, kRowHeight = 68;
 
-    struct LayerRow final : public juce::Component
+    struct LayerRow final : public juce::Component, public juce::SettableTooltipClient
     {
         LayerRow (LayersStudioPanel& o, int fromTop)
-            : owner (o), rowIdx (fromTop), upBtn ("up", 0.75f, avtheme::textMuted), downBtn ("down", 0.25f, avtheme::textMuted)
+            : owner (o), rowIdx (fromTop), upBtn ("up", 0.75f, avtheme::border.brighter (0.5f)), downBtn ("down", 0.25f, avtheme::border.brighter (0.5f))
         {
             addAndMakeVisible (enableBtn);
             addAndMakeVisible (upBtn);
@@ -696,18 +674,20 @@ private:
             addAndMakeVisible (blendBox);
             addAndMakeVisible (opacitySlider);
 
+            setTooltip ("Click to edit this layer, drag it up or down to reorder");
             enableBtn.setTooltip ("Show / hide this layer");
-            upBtn.setTooltip ("Move layer up (draws later, on top)");
+            upBtn.setTooltip ("Move layer up (in front)");
             downBtn.setTooltip ("Move layer down");
             removeBtn.setTooltip ("Remove this layer");
             blendBox.setTooltip ("Blend mode: how this layer mixes with the layers below it");
             opacitySlider.setTooltip ("Layer opacity");
 
             blendBox.addItemList ({ "Add", "Screen", "Multiply", "Overlay", "Alpha", "Difference" }, 1);
-            opacitySlider.setSliderStyle (juce::Slider::LinearHorizontal);
-            opacitySlider.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
+            opacitySlider.textFromValueFunction = [] (double v) { return avtext::valueText (avtext::Unit::Percent, v); };
+            opacitySlider.valueFromTextFunction = [] (const juce::String& t) { return avtext::textValue (avtext::Unit::Percent, t); };
+            opacitySlider.setTextBoxStyle (juce::Slider::TextBoxRight, false, 48, 20);
             opacitySlider.setRange (0.0, 1.0, 0.01);
-            opacitySlider.setScrollWheelEnabled (false);
+            opacitySlider.setDoubleClickReturnValue (true, 1.0);
 
             enableBtn.onClick = [this]
             {
@@ -730,20 +710,14 @@ private:
                 if (std::abs (v - owner.engine.visual.getBase (pre + ".blend")) > 0.01f)
                     owner.engine.performUndoable ("Change Blend Mode", [this, pre, v] { owner.engine.visual.setBase (pre + ".blend", v); });
             };
-            opacitySlider.onDragStart = [this] { dragStart = (float) opacitySlider.getValue(); };
+            opacitySlider.onDragStart = [this] { owner.engine.beginEdit(); dragging = true; };
+            opacitySlider.onDragEnd = [this] { dragging = false; owner.engine.endEdit ("Layer opacity"); };
             opacitySlider.onValueChange = [this]
             {
-                owner.engine.visual.setBase (prefixOf (getLayerId()) + ".opacity", (float) opacitySlider.getValue());
-            };
-            opacitySlider.onDragEnd = [this]
-            {
-                const auto pre = prefixOf (getLayerId());
-                const float endVal = (float) opacitySlider.getValue();
-                if (std::abs (endVal - dragStart) > 1.0e-4f)
-                {
-                    owner.engine.visual.setBase (pre + ".opacity", dragStart);
-                    owner.engine.performUndoable ("Layer Opacity", [this, pre, endVal] { owner.engine.visual.setBase (pre + ".opacity", endVal); });
-                }
+                const auto id = prefixOf (getLayerId()) + ".opacity";
+                const float v = (float) opacitySlider.getValue();
+                if (dragging) owner.engine.visual.setBase (id, v);
+                else          owner.engine.performUndoable ("Layer opacity", [this, id, v] { owner.engine.visual.setBase (id, v); });
             };
             sync();
         }
@@ -797,18 +771,12 @@ private:
             const int lid = getLayerId();
             if (lid < 0)
                 return;
-            const auto type = owner.engine.visual.getLayerType (lid);
             const bool sel = (owner.selectedLayer == lid);
-            const auto col = avlayers::colourFor (type);
             auto r = getLocalBounds().toFloat().reduced (0.5f);
-            g.setColour (sel ? col.withAlpha (0.13f) : avtheme::bgDark);
-            g.fillRoundedRectangle (r, 8.0f);
-            g.setColour (sel ? col.withAlpha (0.8f) : avtheme::borderSoft);
-            g.drawRoundedRectangle (r, 8.0f, sel ? 1.5f : 1.0f);
-
-            g.setColour (lastOn ? col : avtheme::textMuted.withAlpha (0.4f));
-            g.fillRoundedRectangle (r.getX() + 1.5f, r.getY() + 8.0f, 4.0f, r.getHeight() - 16.0f, 2.0f);
-
+            g.setColour (sel ? avtheme::accentMain.withAlpha (0.13f) : avtheme::bgDark);
+            g.fillRoundedRectangle (r, 6.0f);
+            g.setColour (sel ? avtheme::accentMain.withAlpha (0.75f) : avtheme::borderSoft);
+            g.drawRoundedRectangle (r, 6.0f, 1.0f);
             g.setColour (lastOn ? avtheme::textBright : avtheme::textMuted);
             g.setFont (avtheme::font (13.5f, true));
             g.drawText (owner.engine.visual.getLayerName (lid), titleBounds, juce::Justification::centredLeft, true);
@@ -819,13 +787,37 @@ private:
             const int lid = getLayerId();
             if (lid >= 0)
                 owner.selectLayer (lid);
+            moved = false;
+        }
+
+        // Dragged onto a neighbour: they change places, and the row under the mouse carries on
+        void mouseDrag (const juce::MouseEvent& e) override
+        {
+            const int count = owner.engine.visual.getLayerStack().count;
+            const int target = juce::jlimit (0, count - 1, (int) std::floor ((float) e.getEventRelativeTo (getParentComponent()).y / (float) kRowHeight));
+            const int from = owner.dragRow >= 0 ? owner.dragRow : rowIdx;
+            if (target == from)
+                return;
+            owner.engine.beginEdit();
+            moved = true;
+            for (int at = from; at != target; at += target > at ? 1 : -1)
+                owner.engine.visual.moveLayer (count - 1 - at, count - 1 - (at + (target > at ? 1 : -1)));
+            owner.dragRow = target;
+            owner.syncAll();
+        }
+
+        void mouseUp (const juce::MouseEvent&) override
+        {
+            owner.dragRow = -1;
+            if (std::exchange (moved, false))
+                owner.engine.endEdit ("Reorder layers");
         }
 
         void resized() override
         {
-            auto r = getLocalBounds().reduced (12, 6);
+            auto r = getLocalBounds().reduced (10, 5);
             auto top = r.removeFromTop (juce::jmax (22, r.getHeight() / 2 - 2));
-            enableBtn.setBounds (top.removeFromLeft (38));
+            enableBtn.setBounds (top.removeFromLeft (32));
             removeBtn.setBounds (top.removeFromRight (24).reduced (0, 2));
             top.removeFromRight (2);
             downBtn.setBounds (top.removeFromRight (24).withSizeKeepingCentre (14, 10));
@@ -833,8 +825,8 @@ private:
             upBtn.setBounds (top.removeFromRight (24).withSizeKeepingCentre (14, 10));
             titleBounds = top.withTrimmedLeft (4);
             r.removeFromTop (4);
-            blendBox.setBounds (r.removeFromLeft (96).reduced (0, 1));
-            r.removeFromLeft (8);
+            blendBox.setBounds (r.removeFromLeft (92));
+            r.removeFromLeft (6);
             opacitySlider.setBounds (r);
         }
 
@@ -842,20 +834,20 @@ private:
         int rowIdx;
         bool lastSelected = false, lastOn = false;
         int lastLid = -2;
-        float dragStart = 0.0f;
+        bool dragging = false, moved = false;
         juce::Rectangle<int> titleBounds;
         juce::ToggleButton enableBtn;
         juce::ArrowButton upBtn, downBtn;
-        juce::TextButton removeBtn { "x" };
+        juce::TextButton removeBtn { juce::CharPointer_UTF8 ("\xc3\x97") };
         juce::ComboBox blendBox;
-        juce::Slider opacitySlider;
+        ParamSlider opacitySlider;
     };
 
     struct RowsContent final : public juce::Component {};
 
     juce::Rectangle<int> getInspectorHeaderBounds() const
     {
-        return getLocalBounds().withTrimmedLeft (kStackWidth + 6).withHeight (kInspectorHeader);
+        return getLocalBounds().withTrimmedLeft (kStackWidth + 12).withHeight (kInspectorHeader - 4);
     }
 
     void layoutRows()
@@ -901,7 +893,7 @@ private:
         {
             slot = std::make_unique<LayerInspector> (engine, lid, [this] { syncAll(); });
             addChildComponent (*slot);
-            slot->setBounds (getLocalBounds().withTrimmedLeft (kStackWidth + 6).withTrimmedTop (kInspectorHeader));
+            slot->setBounds (getLocalBounds().withTrimmedLeft (kStackWidth + 10).withTrimmedTop (kInspectorHeader));
         }
     }
 
@@ -936,11 +928,10 @@ private:
     }
 
     Engine& engine;
-    int selectedLayer = 0;
+    int selectedLayer = 0, dragRow = -1;
     int seenLayerRev = -1;
-    bool lastEnabledShown = true;
 
-    juce::TextButton addBtn { "+  Add layer..." };
+    juce::TextButton addBtn { "+ Add layer" }, switchOnBtn { "Layer is off: switch on" };
     juce::Viewport rowViewport;
     RowsContent rowsContent;
     std::vector<std::unique_ptr<LayerRow>> rows;
@@ -957,47 +948,47 @@ public:
     {
         addAndMakeVisible (flow);
 
-        auto& fb = group ("Feedback & echo", "Each frame is mixed with the previous one for trails and tunnels.", avtheme::accentCyan);
+        auto& fb = group ("Feedback & echo", "Each frame is mixed with the previous one for trails and tunnels.");
         add (fb, "post.feedback", "Feedback mix");
-        add (fb, "post.feedbackZoom", "Zoom per frame");
-        add (fb, "post.feedbackRotate", "Spin per frame");
+        add (fb, "post.feedbackZoom", "Feedback zoom");
+        add (fb, "post.feedbackRotate", "Feedback spin");
 
-        auto& bl = group ("Bloom & tonemap", "Bright areas glow; ACES tonemap keeps highlights from clipping.", avtheme::accentAmber);
+        auto& bl = group ("Bloom & tonemap", "Bright areas glow; ACES tonemap keeps highlights from clipping.");
         add (bl, "post.bloom", "Bloom glow");
         add (bl, "post.threshold", "Bloom threshold");
         add (bl, "post.tonemap", "ACES tonemap");
 
-        auto& kal = group ("Kaleidoscope & geometry", "Mirror and fold the picture. Kaleido sides of 0 turns it off.", avtheme::accentPurple);
+        auto& kal = group ("Kaleidoscope & geometry", "Mirror and fold the picture. Kaleido sides of 0 turns it off.");
         add (kal, "post.kaleidoscope", "Kaleido sides");
         add (kal, "post.mirrorQuad", "Quad mirror");
         add (kal, "post.pixelate", "Pixel mosaic");
 
-        auto& warp = group ("Warp & blur", "Bend the whole picture: swirl it, ripple it, or smear it outward from the centre.", avtheme::accentGreen);
+        auto& warp = group ("Warp & blur", "Bend the whole picture: swirl it, ripple it, or smear it outward from the centre.");
         add (warp, "post.twirl", "Twirl / swirl");
         add (warp, "post.ripple", "Ripple warp");
         add (warp, "post.zoomBlur", "Zoom blur");
 
-        auto& gl = group ("Glitch, optics & CRT", "Digital damage and lens effects.", avtheme::accentRed);
+        auto& gl = group ("Glitch, optics & CRT", "Digital damage and lens effects.");
         add (gl, "post.glitch", "Digital glitch");
         add (gl, "post.rgbSplit", "Chromatic split");
         add (gl, "post.scanlines", "CRT scanlines");
         add (gl, "post.vignette", "Vignette");
         add (gl, "post.grain", "Film grain");
 
-        auto& look = group ("Colour looks", "Reduce the palette or tint shadows and highlights with two colours.", avtheme::accentPurple);
+        auto& look = group ("Colour looks", "Reduce the palette or tint shadows and highlights with two colours.");
         add (look, "post.posterize", "Posterize colours");
         add (look, "post.duotone", "Duotone mix");
         add (look, "post.duoHueA", "Duotone shadow hue");
         add (look, "post.duoHueB", "Duotone highlight hue");
 
-        auto& col = group ("Colour grade & output", "Final colour correction. Master Output is the overall brightness.", avtheme::accentGreen);
+        auto& col = group ("Colour grade & output", "Final colour correction. Master Output is the overall brightness.");
         add (col, "post.hueShift", "Hue rotate");
         add (col, "post.saturation", "Saturation");
         add (col, "post.contrast", "Contrast");
         add (col, "post.strobe", "Invert strobe");
         add (col, "post.masterDimmer", "Master output");
 
-        auto& glob = group ("Global", "Speed multiplier for every animated layer. Modulate it for tempo-driven slow-downs and surges.", avtheme::accentAmber);
+        auto& glob = group ("Global", "Speed multiplier for every animated layer. Modulate it for tempo-driven slow-downs and surges.");
         add (glob, "global.speed", "Animation speed");
     }
 
@@ -1018,9 +1009,9 @@ public:
     void resized() override { flow.setBounds (getLocalBounds()); }
 
 private:
-    ParamGroup& group (const juce::String& title, const juce::String& hint, juce::Colour c)
+    ParamGroup& group (const juce::String& title, const juce::String& hint)
     {
-        groups.push_back (std::make_unique<ParamGroup> (engine, title, hint, c));
+        groups.push_back (std::make_unique<ParamGroup> (engine, title, hint));
         flow.addGroup (*groups.back());
         return *groups.back();
     }

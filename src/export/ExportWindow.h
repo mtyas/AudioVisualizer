@@ -84,7 +84,7 @@ public:
             const auto bar = juce::Rectangle<int> (p.getX(), p.getBottom() + 6, p.getWidth(), 6).toFloat();
             g.setColour (bgRaised);
             g.fillRoundedRectangle (bar, 3.0f);
-            g.setColour (accentCyan);
+            g.setColour (accentMain);
             g.fillRoundedRectangle (bar.withWidth (bar.getWidth() * exporter->getProgress()), 3.0f);
         }
     }
@@ -225,7 +225,7 @@ private:
 
     void say (const juce::String& text, bool isError = false)
     {
-        message.setColour (juce::Label::textColourId, isError ? avtheme::accentRed : avtheme::textNormal);
+        message.setColour (juce::Label::textColourId, isError ? avtheme::accentWarn : avtheme::textNormal);
         message.setText (text, juce::dontSendNotification);
     }
 

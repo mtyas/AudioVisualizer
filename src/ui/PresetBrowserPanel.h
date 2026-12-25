@@ -7,7 +7,7 @@ class PresetBrowserPanel final : public juce::Component,
 public:
     explicit PresetBrowserPanel (Engine& e) : engine (e)
     {
-        searchBox.setTextToShowWhenEmpty ("Search presets by name, tag, shader, webcam, chaos...", avtheme::textMuted);
+        searchBox.setTextToShowWhenEmpty ("Search names, tags and descriptions", avtheme::textMuted);
         searchBox.onTextChange = [this] { rebuildFilteredList(); };
         addAndMakeVisible (searchBox);
 
@@ -30,7 +30,7 @@ public:
         catBtns[0].setToggleState (true, juce::dontSendNotification);
 
         listBox.setModel (this);
-        listBox.setRowHeight (32);
+        listBox.setRowHeight (30);
         listBox.setColour (juce::ListBox::backgroundColourId, avtheme::bgDark);
         addAndMakeVisible (listBox);
 
@@ -76,7 +76,7 @@ public:
                 });
         };
 
-        programBtn.setTooltip ("Switch looks from your DAW: a program change on the plugin's MIDI track loads the preset with that number. "
+        programBtn.setTooltip ("Switch presets from your DAW: a program change on the plugin's MIDI track loads the preset with that number. "
                                "Program 1 is the first preset in the full list; your own come after the factory ones.");
         programBtn.onClick = [this] { engine.programChanges = programBtn.getToggleState(); };
         addAndMakeVisible (programBtn);
@@ -86,6 +86,8 @@ public:
     void syncAll()
     {
         programBtn.setToggleState (engine.programChanges.load(), juce::dontSendNotification);
+        if (const int now = engine.presets.getCurrentIndex(); std::exchange (shownPreset, now) != now)
+            fillForm (now);
         listBox.repaint();
         repaint();
     }
@@ -100,20 +102,23 @@ public:
         const auto& p  = engine.presets.getPresets()[(size_t) pIdx];
         const bool isCurrent = (pIdx == engine.presets.getCurrentIndex());
 
-        g.setColour (selected || isCurrent ? avtheme::accentCyan.withAlpha (0.22f)
-                                           : (row % 2 == 0 ? avtheme::bgDark : avtheme::bgPanel));
-        g.fillRect (0, 0, width, height);
+        juce::ignoreUnused (selected);
+        if (isCurrent || row % 2 != 0)
+        {
+            g.setColour (isCurrent ? avtheme::accentMain.withAlpha (0.18f) : avtheme::bgCard);
+            g.fillRect (0, 0, width, height);
+        }
 
-        g.setColour (isCurrent ? avtheme::accentCyan : avtheme::textBright);
-        g.setFont (juce::FontOptions (13.0f, isCurrent ? juce::Font::bold : juce::Font::plain));
-        g.drawText ((p.isFactory ? juce::String() : juce::String (pIdx + 1) + ". ") + p.name, 12, 0, width / 2 - 16, height, juce::Justification::centredLeft);
+        g.setColour (isCurrent ? avtheme::accentMain : avtheme::textBright);
+        g.setFont (avtheme::font (13.0f, isCurrent));
+        g.drawText ((p.isFactory ? juce::String() : juce::String (pIdx + 1) + ". ") + p.name, 12, 0, width * nameShare / 100 - 16, height, juce::Justification::centredLeft, true);
 
-        g.setColour (avtheme::accentPurple.brighter (0.3f));
-        g.setFont (juce::FontOptions (11.5f));
-        g.drawText (p.category, width / 2, 0, 150, height, juce::Justification::centredLeft);
+        g.setColour (avtheme::textNormal);
+        g.setFont (avtheme::font (12.0f));
+        g.drawText (p.category, width * nameShare / 100, 0, 150, height, juce::Justification::centredLeft, true);
 
         g.setColour (avtheme::textMuted);
-        g.drawText (p.tags, width / 2 + 155, 0, width - (width / 2 + 165), height, juce::Justification::centredLeft);
+        g.drawText (p.tags, width * nameShare / 100 + 158, 0, width - (width * nameShare / 100 + 168), height, juce::Justification::centredLeft, true);
     }
 
     void listBoxItemClicked (int row, const juce::MouseEvent&) override
@@ -122,84 +127,77 @@ public:
         {
             const int pIdx = filteredIndices[(size_t) row];
             engine.presets.loadPreset (pIdx);
-            const auto& p = engine.presets.getPresets()[(size_t) pIdx];
-            nameEdit.setText (p.name, false);
-            catEdit.setText (p.category, false);
-            tagsEdit.setText (p.tags, false);
-            descEdit.setText (p.description, false);
+            shownPreset = pIdx;
+            fillForm (pIdx);
             repaint();
         }
     }
 
     void paint (juce::Graphics& g) override
     {
-        auto b = getLocalBounds();
-        b.removeFromTop (64);
-        auto right = b.removeFromRight (320);
-        avtheme::drawCard (g, b, "Presets  -  " + juce::String (filteredIndices.size()) + " shown. Click one to load it", avtheme::accentCyan);
-        avtheme::drawCard (g, right, "Details and saving", avtheme::accentAmber);
-
-        const auto& all = engine.presets.getPresets();
-        const int cur = engine.presets.getCurrentIndex();
-        if (cur >= 0 && cur < (int) all.size())
-        {
-            const auto& p = all[(size_t) cur];
-            auto info = right.reduced (14);
-            info.removeFromTop (24);
-            g.setColour (avtheme::accentCyan);
-            g.setFont (juce::FontOptions (14.0f, juce::Font::bold));
-            g.drawText (p.name, info.removeFromTop (22), juce::Justification::centredLeft);
-
-            g.setColour (avtheme::textMuted);
-            g.setFont (juce::FontOptions (11.5f));
-            g.drawText ("Category: " + p.category + "   |   Author: " + p.author, info.removeFromTop (18), juce::Justification::centredLeft);
-            g.drawText ("Tags: " + p.tags, info.removeFromTop (18), juce::Justification::centredLeft);
-            info.removeFromTop (4);
-            g.setColour (avtheme::textBright);
-            g.drawFittedText (p.description, info.removeFromTop (52), juce::Justification::topLeft, 3);
-        }
-
+        avtheme::drawCard (g, cards[0], "Presets", juce::String (filteredIndices.size()) + " shown");
+        avtheme::drawCard (g, cards[1], "This preset");
         g.setColour (avtheme::textMuted);
-        g.setFont (juce::FontOptions (11.0f));
-        const int x = right.getX() + 14;
-        int y = right.getY() + 148;
-        g.drawText ("Preset Name:", x, y, 90, 22, juce::Justification::centredLeft); y += 28;
-        g.drawText ("Category:",    x, y, 90, 22, juce::Justification::centredLeft); y += 28;
-        g.drawText ("Tags:",        x, y, 90, 22, juce::Justification::centredLeft); y += 28;
-        g.drawText ("Description:", x, y, 90, 22, juce::Justification::centredLeft);
+        g.setFont (avtheme::font (12.0f));
+        const std::pair<const char*, const juce::Component*> labels[] = { { "Name", &nameEdit }, { "Category", &catEdit }, { "Tags", &tagsEdit } };
+        for (const auto& l : labels)
+            g.drawText (l.first, cards[1].getX() + 12, l.second->getY(), 60, l.second->getHeight(), juce::Justification::centredLeft);
+        g.drawText ("Description", cards[1].getX() + 12, descEdit.getY() - 20, 120, 18, juce::Justification::centredLeft);
     }
 
     void resized() override
     {
         auto b = getLocalBounds();
-        auto searchRow = b.removeFromTop (30).reduced (4, 2);
-        searchBox.setBounds (searchRow);
+        cards[1] = b.removeFromRight (320);
+        b.removeFromRight (8);
+        cards[0] = b;
 
-        auto catRow = b.removeFromTop (30).reduced (4, 2);
-        const int cw = catRow.getWidth() / 9;
-        for (int i = 0; i < 9; ++i)
-            catBtns[i].setBounds (catRow.removeFromLeft (cw).reduced (2, 0));
+        auto left = b.reduced (10, 0).withTrimmedBottom (10);
+        searchBox.setBounds (left.removeFromTop (avtheme::cardHeader + 4).removeFromRight (juce::jmin (300, left.getWidth() / 2)).withSizeKeepingCentre (juce::jmin (300, left.getWidth() / 2), 24));
+        left.removeFromTop (4);
+        // The categories, as wide as their words, on as many lines as they need
+        int x = 0, y = 0;
+        for (auto& c : catBtns)
+        {
+            const int w = juce::GlyphArrangement::getStringWidthInt (avtheme::font (12.0f), c.getButtonText()) + 22;
+            if (x + w > left.getWidth()) { x = 0; y += 28; }
+            c.setBounds (left.getX() + x, left.getY() + y, w, 24);
+            x += w + 5;
+        }
+        left.removeFromTop (y + 32);
+        listBox.setBounds (left);
 
-        b.removeFromTop (4);
-        auto right = b.removeFromRight (320).reduced (14);
-        listBox.setBounds (b.reduced (10, 28).withTrimmedTop (2));
-
-        right.removeFromTop (144);
-        nameEdit.setBounds (right.removeFromTop (24).withTrimmedLeft (86)); right.removeFromTop (4);
-        catEdit.setBounds  (right.removeFromTop (24).withTrimmedLeft (86)); right.removeFromTop (4);
-        tagsEdit.setBounds (right.removeFromTop (24).withTrimmedLeft (86)); right.removeFromTop (4);
-        descEdit.setBounds (right.removeFromTop (52).withTrimmedLeft (86)); right.removeFromTop (8);
-
-        saveUserBtn.setBounds (right.removeFromTop (28));
-        right.removeFromTop (6);
-        auto expRow = right.removeFromTop (26);
-        exportBtn.setBounds (expRow.removeFromLeft (expRow.getWidth() / 2 - 3));
-        importBtn.setBounds (expRow.withTrimmedLeft (6));
-        right.removeFromTop (8);
-        programBtn.setBounds (right.removeFromTop (24));
+        auto right = cards[1].reduced (12, 0).withTrimmedTop (avtheme::cardHeader + 4).withTrimmedBottom (12);
+        for (auto* e : { &nameEdit, &catEdit, &tagsEdit })
+        {
+            e->setBounds (right.removeFromTop (26).withTrimmedLeft (66));
+            right.removeFromTop (6);
+        }
+        right.removeFromTop (20);
+        programBtn.setBounds (right.removeFromBottom (24));
+        right.removeFromBottom (10);
+        auto files = right.removeFromBottom (28);
+        exportBtn.setBounds (files.removeFromLeft (files.getWidth() / 2 - 3));
+        importBtn.setBounds (files.withTrimmedLeft (6));
+        right.removeFromBottom (6);
+        saveUserBtn.setBounds (right.removeFromBottom (30));
+        right.removeFromBottom (10);
+        descEdit.setBounds (right.withHeight (juce::jmin (right.getHeight(), 220)));
     }
 
 private:
+    void fillForm (int index)
+    {
+        const auto& all = engine.presets.getPresets();
+        if (index < 0 || index >= (int) all.size())
+            return;
+        const auto& p = all[(size_t) index];
+        nameEdit.setText (p.name, false);
+        catEdit.setText (p.category, false);
+        tagsEdit.setText (p.tags, false);
+        descEdit.setText (p.description, false);
+    }
+
     void rebuildFilteredList()
     {
         filteredIndices.clear();
@@ -233,13 +231,16 @@ private:
     Engine& engine;
     juce::String selectedCategory;
     std::vector<int> filteredIndices;
+    static constexpr int nameShare = 46; // of the list, in percent
+    int shownPreset = -1;
+    juce::Rectangle<int> cards[2];
 
     juce::TextEditor searchBox;
     juce::TextButton catBtns[9];
     juce::ListBox listBox;
 
     juce::TextEditor nameEdit, catEdit, tagsEdit, descEdit;
-    juce::TextButton saveUserBtn { "Save User Preset" }, exportBtn { "Export .avpreset..." }, importBtn { "Import .avpreset..." };
+    juce::TextButton saveUserBtn { "Save as my own" }, exportBtn { "Export file..." }, importBtn { "Import file..." };
     juce::ToggleButton programBtn { "MIDI program changes pick presets" };
     std::unique_ptr<juce::FileChooser> chooser;
 };

@@ -2,50 +2,31 @@
 
 namespace
 {
-constexpr int kTopBar = 52, kRail = 196, kStatus = 28, kPageHeader = 62;
+constexpr int kTopBar = 48, kStatus = 26, kPageHeader = 44;
 
-struct PageInfo { const char* num; const char* name; const char* tagline; const char* title; const char* blurb; juce::Colour col; };
+struct PageInfo { const char* name; const char* tagline; const char* title; const char* blurb; };
 
 const PageInfo& pageInfo (int i)
 {
     static const PageInfo infos[] = {
-        { "1", "Compose", "Layers, scene & media",
-          "Compose your picture",
-          "Stack up to 13 layers: 3D scenes, shaders, spectrum analyzers, gradients, video, webcam and text. Pick a layer on the left to edit it; the top layer draws on top.",
-          avtheme::accentCyan },
-        { "2", "Style", "Effects & colour grade",
-          "Style the whole image",
-          "Post-effects applied to everything you composed: feedback trails, bloom, kaleidoscope, glitch and colour grading.",
-          avtheme::accentAmber },
-        { "3", "Animate", "Make it react to sound",
-          "Animate with sound and motion",
-          "Sources (audio, MIDI, LFOs, envelopes, chaos, sequencers) drive any setting via the matrix below. Shortcut: right-click any slider.",
-          avtheme::accentPurple },
-        { "4", "Patch", "Node graph (advanced)",
-          "Patch the signal graph",
-          "Advanced: wire signals through remap, smooth, math and script nodes into parameters for custom behaviour.",
-          avtheme::accentGreen },
-        { "5", "Library", "Presets & saving",
-          "Preset library",
-          "Start from a factory look, save your own, or import and export preset files.",
-          avtheme::accentRed },
+        { "Compose", "Layers, scene & media", "Compose", "Stack layers, pick one to edit it. The top of the list is drawn on top." },
+        { "Style", "Effects & colour", "Style", "Effects and colour for the whole picture." },
+        { "Animate", "Make it react", "Animate", "Sound, MIDI, LFOs and more move the settings. Shortcut: right-click any slider." },
+        { "Patch", "Node graph (advanced)", "Patch", "Drag from an output dot to an input dot to connect. Right-click an input to disconnect." },
+        { "Library", "Presets & saving", "Library", "Click a preset to load it. Save your own on the right." },
     };
     return infos[juce::jlimit (0, 4, i)];
 }
-
-const char* kMacroTip = "Macro knob: a free control you can use as a modulation source (macro.N), "
-                        "e.g. to move several settings at once from one knob or your DAW.";
 } // namespace
 
 AVEditor::AVEditor (AVProcessor& p)
     : AudioProcessorEditor (p),
       proc (p),
       engine (p.engine),
-      navBtns { NavButton (pageInfo (0).num, pageInfo (0).name, pageInfo (0).tagline, pageInfo (0).col),
-                NavButton (pageInfo (1).num, pageInfo (1).name, pageInfo (1).tagline, pageInfo (1).col),
-                NavButton (pageInfo (2).num, pageInfo (2).name, pageInfo (2).tagline, pageInfo (2).col),
-                NavButton (pageInfo (3).num, pageInfo (3).name, pageInfo (3).tagline, pageInfo (3).col),
-                NavButton (pageInfo (4).num, pageInfo (4).name, pageInfo (4).tagline, pageInfo (4).col) },
+      navBtns { NavButton (pageInfo (0).name, pageInfo (0).tagline), NavButton (pageInfo (1).name, pageInfo (1).tagline),
+                NavButton (pageInfo (2).name, pageInfo (2).tagline), NavButton (pageInfo (3).name, pageInfo (3).tagline),
+                NavButton (pageInfo (4).name, pageInfo (4).tagline) },
+      preview (p.engine),
       layersPanel (p.engine),
       effectsPanel (p.engine),
       modPanel (p.engine, [this] { openFloatingModWindow(); }),
@@ -54,8 +35,9 @@ AVEditor::AVEditor (AVProcessor& p)
 {
     setLookAndFeel (&lookAndFeel);
     setWantsKeyboardFocus (true);
+    const auto left = engine.window; // resized() writes to it
     setResizable (true, true);
-    setResizeLimits (1200, 680, 2560, 1600);
+    setResizeLimits (1120, 680, 2560, 1600);
 
     for (int i = 0; i < 16; ++i)
         bandIdx[i] = engine.bus.find ("band." + juce::String (i));
@@ -71,16 +53,16 @@ AVEditor::AVEditor (AVProcessor& p)
     aboutBtn.onClick = [this] { showAbout(); };
     addAndMakeVisible (presetCombo);
 
-    undoBtn.setTooltip ("Undo the last change (Ctrl+Z)");
-    redoBtn.setTooltip ("Redo (Ctrl+Y)");
+    undoBtn.setTooltip ("Undo the last change (" + avtext::shortcut ("Z") + ")");
+    redoBtn.setTooltip ("Redo (" + avtext::shortcut ("Y") + ")");
     prevPresetBtn.setTooltip ("Previous preset");
     nextPresetBtn.setTooltip ("Next preset");
     presetCombo.setTooltip ("Choose a preset. Browse and search them all on the Library page.");
     saveBtn.setTooltip ("Save the current look as your own preset (opens the Library page)");
     initBtn.setTooltip ("Reset everything to defaults: parameters, modulation matrix and node graph");
-    openOutBtn.setTooltip ("Open the visuals in their own window");
-    fullscreenBtn.setTooltip ("Toggle fullscreen for the output window (F11)");
-    pinBtn.setTooltip ("Keep the output window above all other windows, including your DAW (press T in the output window)");
+    openOutBtn.setTooltip ("Show the picture in its own window");
+    fullscreenBtn.setTooltip ("Fill the screen with the picture (F11 in its window)");
+    pinBtn.setTooltip ("Keep the picture's window above all others, including your DAW (T in its window)");
     exportBtn.setTooltip ("Make a video file: any size, perfectly smooth, with sound, and transparent if you like");
     helpBtn.setTooltip ("How AudioVisualizer works");
 
@@ -136,7 +118,7 @@ AVEditor::AVEditor (AVProcessor& p)
     };
 
     // ---- Search ----
-    searchBox.setTextToShowWhenEmpty ("Find any setting...  (Ctrl+F)", avtheme::textMuted);
+    searchBox.setTextToShowWhenEmpty ("Find any setting (" + avtext::shortcut ("F") + ")", avtheme::textMuted);
     searchBox.setFont (avtheme::font (13.0f));
     searchBox.setIndents (10, 0);
     searchBox.setBorder ({ 0, 0, 0, 0 });
@@ -167,11 +149,16 @@ AVEditor::AVEditor (AVProcessor& p)
     {
         auto& s = macroSliders[i];
         s.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
-        s.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
+        s.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 50, 15);
+        s.setScrollWheelEnabled (true);
         s.setRange (0.0, 1.0, 0.005);
         s.setDoubleClickReturnValue (true, 0.5);
+        s.textFromValueFunction = [] (double v) { return avtext::valueText (avtext::Unit::Percent, v); };
+        s.valueFromTextFunction = [] (const juce::String& t) { return avtext::textValue (avtext::Unit::Percent, t); };
+        s.getProperties().set ("number", i + 1);
         s.setValue (engine.modulation.macros[(size_t) i].load(), juce::dontSendNotification);
-        s.setTooltip ("Macro " + juce::String (i + 1) + ": " + kMacroTip);
+        s.updateText();
+        s.onRightClick = [this, i] { showMacroMenu (i); };
         s.onValueChange = [this, i]
         {
             auto& macro = proc.macros[i];
@@ -194,10 +181,19 @@ AVEditor::AVEditor (AVProcessor& p)
     for (auto* pg : pages)
         addChildComponent (pg);
 
+    preview.selectedLayer = [this] { return layersPanel.getSelectedLayer(); };
+    preview.onFullScreen = [this] { fullscreenBtn.onClick(); };
+    addAndMakeVisible (preview);
+    addAndMakeVisible (levels);
+    levels.setTooltip ("What the plugin hears, low to high. Click for the input settings.");
+    levels.onClick = [this] { selectPage (Animate); modPanel.selectSourceTab (4); };
+    addAndMakeVisible (status);
+    updateMacroTips();
+
     addChildComponent (searchResults); // last child => drawn above the pages
 
-    selectPage (Compose);
-    setSize (1300, 780);
+    selectPage (left.page);
+    setSize (left.width >= 1120 ? left.width : 1300, left.height >= 680 ? left.height : 800);
     lastEditorTickTime = juce::Time::getMillisecondCounterHiRes() * 0.001;
     startTimerHz (30);
 }
@@ -215,10 +211,71 @@ void AVEditor::showAbout()
     juce::CallOutBox::launchAsynchronously (std::make_unique<AboutContent>(), aboutBtn.getScreenBounds(), nullptr);
 }
 
+// What a macro moves, and a quick way to give it something to move
+void AVEditor::showMacroMenu (int macro)
+{
+    const juce::String source = "macro." + juce::String (macro + 1);
+    juce::PopupMenu m;
+    const auto routes = engine.modulation.getRoutes();
+    bool any = false;
+    for (int i = 0; i < (int) routes.size(); ++i)
+        if (routes[(size_t) i].source == source)
+        {
+            if (! std::exchange (any, true))
+                m.addSectionHeader ("Macro " + juce::String (macro + 1) + " moves (choose one to stop it)");
+            m.addItem (1000 + i, avtext::destinationName (engine, routes[(size_t) i].destination) + "  " + avtext::number (routes[(size_t) i].amount * 100.0, 0) + " %");
+        }
+    m.addSectionHeader ("Let macro " + juce::String (macro + 1) + " move");
+    std::vector<std::pair<juce::String, juce::PopupMenu>> groups;
+    for (int i = 0; i < engine.visual.getNumParams(); ++i)
+    {
+        if (! engine.visual.isParamAvailable (i))
+            continue;
+        const auto& info = engine.visual.getParamInfo (i);
+        if (groups.empty() || groups.back().first != info.category)
+            groups.emplace_back (info.category, juce::PopupMenu());
+        groups.back().second.addItem (10000 + i, info.name);
+    }
+    for (auto& g : groups)
+        m.addSubMenu (g.first == "Post FX" ? juce::String ("Style") : g.first, g.second);
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&macroSliders[macro]).withMousePosition(), [self = juce::Component::SafePointer<AVEditor> (this), source] (int res)
+    {
+        if (self == nullptr || res <= 0)
+            return;
+        auto& e = self->engine;
+        if (res >= 10000)
+        {
+            ModRoute r;
+            r.source = source;
+            r.destination = e.visual.getParamInfo (res - 10000).id;
+            e.performUndoable (avtext::sourceName (source) + " moves " + avtext::destinationName (e, r.destination), [&] { e.modulation.addRoute (r); });
+        }
+        else
+            e.performUndoable ("Free " + avtext::sourceName (source), [&] { e.modulation.removeRoute (res - 1000); });
+        self->updateMacroTips();
+    });
+}
+
+void AVEditor::updateMacroTips()
+{
+    const auto routes = engine.modulation.getRoutes();
+    for (int i = 0; i < 8; ++i)
+    {
+        juce::StringArray moves;
+        for (const auto& r : routes)
+            if (r.enabled && r.source == "macro." + juce::String (i + 1))
+                moves.add (avtext::destinationName (engine, r.destination));
+        macroSliders[i].setTooltip ("Macro " + juce::String (i + 1) + (moves.isEmpty() ? juce::String (" moves nothing yet.") : " moves " + moves.joinIntoString (", ") + ".")
+                                    + "\nYour DAW can automate it. Right-click to choose what it moves.");
+        macroSliders[i].getProperties().set ("idle", moves.isEmpty());
+        macroSliders[i].repaint();
+    }
+}
+
 void AVEditor::mouseDown (const juce::MouseEvent& e)
 {
     // The logo / name in the top-left corner opens the About card too
-    if (e.getPosition().x < kRail && e.getPosition().y < kTopBar)
+    if (e.getPosition().x < rail && e.getPosition().y < kTopBar)
         showAbout();
 }
 
@@ -256,7 +313,7 @@ void AVEditor::selectPage (int page)
         navBtns[i].setToggleState (i == activePage, juce::dontSendNotification);
         pages[i]->setVisible (i == activePage);
     }
-    resized();
+    engine.window.page = activePage;
     if (activePage == Compose) layersPanel.syncAll();
     if (activePage == Style)   effectsPanel.syncAll();
     if (activePage == Animate) modPanel.syncAll();
@@ -274,9 +331,9 @@ void AVEditor::buildSearchIndex()
         const auto& info = engine.visual.getParamInfo (i);
         SearchEntry e;
         e.title = info.name;
-        e.subtitle = info.category;
+        e.subtitle = info.category == "Post FX" ? juce::String ("Style") : info.category;
         e.paramId = info.id;
-        e.haystack = (info.name + " " + info.id + " " + info.category).toLowerCase();
+        e.haystack = (info.name + " " + info.id + " " + info.category + " " + e.subtitle + (info.id == "post.pixelate" ? " pixelate" : info.id == "post.kaleidoscope" ? " kaleidoscope" : info.id == "post.rgbSplit" ? " rgb" : "")).toLowerCase();
         searchIndex.push_back (std::move (e));
     }
 
@@ -413,9 +470,10 @@ void AVEditor::timerCallback()
     const float dt = (float) juce::jlimit (0.001, 0.1, now - lastEditorTickTime);
     lastEditorTickTime = now;
 
-    // If the floating OpenGL output window is not open yet, tick the modulation engine here
-    // so LFOs, Chaos attractors, Step Sequencers, and modulated slider bars animate live!
-    if (output == nullptr || ! output->isVisible())
+    // Whoever draws the picture also moves the modulation. When nobody does (live picture off, no graphics card), it is done here
+    const bool outputOpen = output != nullptr && output->isVisible();
+    preview.update (outputOpen);
+    if (juce::Time::getMillisecondCounter() - engine.modulation.lastTick.load() > 150)
         engine.modulation.tick (dt);
 
     undoBtn.setEnabled (engine.undoManager.canUndo());
@@ -432,6 +490,7 @@ void AVEditor::timerCallback()
     {
         seenUiRev = curRev;
         rebuildPresetCombo();
+        updateMacroTips();
         layersPanel.syncAll();
         effectsPanel.syncAll();
         graphPanel.syncAll();
@@ -445,7 +504,7 @@ void AVEditor::timerCallback()
             case Compose: layersPanel.syncAll(); break;
             case Style:   effectsPanel.syncAll(); break;
             case Animate: modPanel.syncAll(); break;
-            case Patch:   graphPanel.repaint(); break;
+            case Patch:   graphPanel.tick(); break;
             default: break;
         }
     }
@@ -453,20 +512,18 @@ void AVEditor::timerCallback()
     if (floatingModWindow != nullptr && floatingModWindow->isVisible())
         floatingModWindow->syncAll();
 
-    repaint (getSpectrumBounds());
-    repaint (getStatusBounds());
-}
+    float bands[16];
+    for (int i = 0; i < 16; ++i)
+        bands[i] = engine.bus.get (bandIdx[i]);
+    levels.show (bands, engine.bus.get (transientIdx));
 
-juce::Rectangle<int> AVEditor::getSpectrumBounds() const
-{
-    // below the nav buttons, above the macros
-    const int y = kTopBar + 34 + numPages * 56 + 40;
-    return { 14, y, kRail - 28, 56 };
-}
-
-juce::Rectangle<int> AVEditor::getStatusBounds() const
-{
-    return { 0, getHeight() - kStatus, getWidth(), kStatus };
+    const float bpm = engine.bus.get (engine.sBpm);
+    const bool drawing = outputOpen || engine.window.preview;
+    status.show (engine.getStatus(),
+                 { { drawing ? juce::String ((int) std::round (engine.measuredFps.load (std::memory_order_relaxed))) + " fps" : juce::String ("Picture off"), drawing },
+                   { "Camera", engine.bus.get (camActiveIdx) > 0.5f },
+                   { "MIDI", engine.bus.get (midiGateIdx) > 0.5f },
+                   { avtext::number (bpm > 1.0f ? bpm : 120.0f, 1) + " BPM", bpm > 1.0f } });
 }
 
 void AVEditor::paint (juce::Graphics& g)
@@ -474,177 +531,98 @@ void AVEditor::paint (juce::Graphics& g)
     using namespace avtheme;
     g.fillAll (bgDark);
 
-    // ---- Top bar ----
+    // ---- Top bar and rail ----
     g.setColour (bgHeader);
     g.fillRect (0, 0, getWidth(), kTopBar);
-    g.setColour (borderSoft);
-    g.drawHorizontalLine (kTopBar - 1, 0.0f, (float) getWidth());
-
-    auto logo = juce::Rectangle<float> (16.0f, 10.0f, 32.0f, 32.0f);
-    g.setGradientFill (juce::ColourGradient (accentCyan, logo.getX(), logo.getY(),
-                                             accentPurple, logo.getRight(), logo.getBottom(), false));
-    g.fillRoundedRectangle (logo, 9.0f);
-    g.setColour (bgDark.withAlpha (0.85f));
-    const float bars[] = { 0.45f, 0.8f, 0.6f, 0.95f, 0.5f };
-    for (int i = 0; i < 5; ++i)
-    {
-        const float bh = 20.0f * bars[i];
-        g.fillRoundedRectangle (logo.getX() + 6.0f + (float) i * 4.6f, logo.getCentreY() - bh * 0.5f, 3.0f, bh, 1.5f);
-    }
-    g.setColour (textBright);
-    g.setFont (font (15.5f, true));
-    g.drawText ("AudioVisualizer", 58, 8, kRail - 60, 22, juce::Justification::centredLeft);
-    g.setColour (textMuted);
-    g.setFont (font (10.5f));
-    g.drawText ("by mtyas", 58, 28, kRail - 60, 16, juce::Justification::centredLeft);
-
-    // ---- Left rail ----
-    auto rail = juce::Rectangle<int> (0, kTopBar, kRail, getHeight() - kTopBar - kStatus);
     g.setColour (bgPanel);
-    g.fillRect (rail);
-    g.setColour (borderSoft);
-    g.drawVerticalLine (kRail - 1, (float) rail.getY(), (float) rail.getBottom());
+    g.fillRect (0, kTopBar, rail, getHeight() - kTopBar - kStatus);
+    g.setColour (border);
+    g.drawHorizontalLine (kTopBar - 1, 0.0f, (float) getWidth());
+    g.drawVerticalLine (rail - 1, (float) kTopBar, (float) (getHeight() - kStatus));
 
-    auto sectionLabel = [&] (const juce::String& text, int y)
-    {
-        g.setColour (textMuted);
-        g.setFont (font (10.5f, true));
-        g.drawText (text, 18, y, kRail - 30, 16, juce::Justification::centredLeft);
-    };
-    sectionLabel ("WORKFLOW", kTopBar + 12);
+    drawLogo (g, { 14.0f, 10.0f, 28.0f, 28.0f });
+    g.setColour (textBright);
+    g.setFont (font (15.0f, true));
+    g.drawText ("AudioVisualizer", 52, 8, 180, 18, juce::Justification::centredLeft);
+    g.setColour (textMuted);
+    g.setFont (font (11.0f));
+    g.drawText ("by mtyas", 52, 25, 180, 14, juce::Justification::centredLeft);
 
-    const auto spec = getSpectrumBounds();
-    sectionLabel ("INPUT LEVELS", spec.getY() - 22);
-    auto specRect = spec.toFloat();
-    g.setColour (bgDark);
-    g.fillRoundedRectangle (specRect, 8.0f);
-    const float bw = (specRect.getWidth() - 16.0f) / 16.0f;
-    for (int i = 0; i < 16; ++i)
-    {
-        const float v = juce::jlimit (0.0f, 1.0f, engine.bus.get (bandIdx[i]));
-        const float h = juce::jmax (1.5f, v * (specRect.getHeight() - 10.0f));
-        g.setColour (juce::Colour::fromHSV (0.52f + (float) i / 48.0f, 0.7f, 0.95f, 0.95f));
-        g.fillRoundedRectangle (specRect.getX() + 8.0f + (float) i * bw, specRect.getBottom() - 5.0f - h, bw - 2.0f, h, 1.5f);
-    }
-    const float tr = juce::jlimit (0.0f, 1.0f, engine.bus.get (transientIdx));
-    g.setColour (accentAmber.withAlpha (0.2f + 0.8f * tr));
-    g.fillEllipse (specRect.getRight() - 15.0f, specRect.getY() + 6.0f, 8.0f, 8.0f);
-
-    const int macroLabelY = spec.getBottom() + 18;
-    sectionLabel ("MACROS", macroLabelY);
-    const int cell = (kRail - 24) / 4;
-    for (int i = 0; i < 8; ++i)
-    {
-        g.setColour (textMuted);
-        g.setFont (font (10.0f));
-        g.drawText ("M" + juce::String (i + 1), 12 + (i % 4) * cell, macroLabelY + 20 + (i / 4) * 58 + 40, cell, 12, juce::Justification::centred);
-    }
+    g.setFont (font (11.0f, true));
+    g.drawText ("Input", 14, levels.getY() - 18, 100, 16, juce::Justification::centredLeft);
+    g.drawText ("Macros", 14, macroSliders[0].getY() - 20, 100, 16, juce::Justification::centredLeft);
 
     // ---- Page header ----
     const auto& pi = pageInfo (activePage);
+    const auto title = font (18.0f, true);
+    const int w = juce::GlyphArrangement::getStringWidthInt (title, pi.title) + 14;
+    auto head = juce::Rectangle<int> (rail + 12, kTopBar, getWidth() - rail - 24, kPageHeader);
     g.setColour (textBright);
-    g.setFont (font (20.0f, true));
-    g.drawText (pi.title, kRail + 18, kTopBar + 10, getWidth() - kRail - 36, 28, juce::Justification::centredLeft);
+    g.setFont (title);
+    g.drawText (pi.title, head.removeFromLeft (w), juce::Justification::centredLeft);
     g.setColour (textMuted);
     g.setFont (font (12.5f));
-    g.drawFittedText (pi.blurb, kRail + 18, kTopBar + 38, getWidth() - kRail - 36, 20, juce::Justification::topLeft, 1);
-
-    // ---- Status bar ----
-    auto foot = getStatusBounds();
-    g.setColour (bgHeader);
-    g.fillRect (foot);
-    g.setColour (borderSoft);
-    g.drawHorizontalLine (foot.getY(), 0.0f, (float) getWidth());
-
-    const float bpm = engine.bus.get (engine.sBpm);
-    const float fps = engine.measuredFps.load (std::memory_order_relaxed);
-    const bool midiOn = engine.bus.get (midiGateIdx) > 0.5f;
-    const bool camOn  = engine.bus.get (camActiveIdx) > 0.5f;
-    const bool outOpen = output != nullptr && output->isVisible();
-
-    struct Chip { juce::String text; bool on; int w; };
-    const Chip chips[] = {
-        { outOpen ? juce::String ((int) std::round (fps)) + " fps" : juce::String ("Output closed"), outOpen, outOpen ? 70 : 110 },
-        { "Cam", camOn, 56 },
-        { "MIDI", midiOn, 62 },
-        { "BPM " + juce::String (bpm > 1.0f ? bpm : 120.0f, 1), bpm > 1.0f, 100 },
-    };
-    int cx = getWidth() - 12;
-    for (const auto& c : chips)
-    {
-        cx -= c.w;
-        auto cr = juce::Rectangle<float> ((float) cx, (float) foot.getY() + 5.0f, (float) c.w - 6.0f, (float) kStatus - 10.0f);
-        g.setColour (c.on ? accentGreen.withAlpha (0.14f) : bgRaised);
-        g.fillRoundedRectangle (cr, cr.getHeight() * 0.5f);
-        g.setColour (c.on ? accentGreen : textMuted.withAlpha (0.6f));
-        g.fillEllipse (cr.getX() + 8.0f, cr.getCentreY() - 3.0f, 6.0f, 6.0f);
-        g.setColour (c.on ? textBright : textMuted);
-        g.setFont (font (11.0f));
-        g.drawText (c.text, cr.withTrimmedLeft (18.0f).toNearestInt(), juce::Justification::centredLeft);
-    }
-
-    g.setColour (textNormal);
-    g.setFont (font (12.0f));
-    g.drawText (engine.getStatus(), 14, foot.getY(), cx - 24, kStatus, juce::Justification::centredLeft);
+    g.drawText (pi.blurb, head.translated (0, 1), juce::Justification::centredLeft, true);
 }
 
 void AVEditor::resized()
 {
+    engine.window.width = getWidth();
+    engine.window.height = getHeight();
+
+    // A bigger window means a bigger picture, as far as its height allows
+    rail = juce::jlimit (240, 480, juce::jmin (240 + (getWidth() - 1300) * 45 / 100, 240 + (getHeight() - 760) * 3 / 4));
+
     // ---- Top bar ----
-    auto row = juce::Rectangle<int> (kRail, 10, getWidth() - kRail - 14, 32);
-    undoBtn.setBounds (row.removeFromLeft (48));
-    row.removeFromLeft (4);
-    redoBtn.setBounds (row.removeFromLeft (48));
-    row.removeFromLeft (14);
-
-    prevPresetBtn.setBounds (row.removeFromLeft (28));
-    row.removeFromLeft (3);
-    // Right-hand group (414) + the rest of the left group (~190) + at least 190 for search are reserved first.
-    const int comboW = juce::jlimit (150, 280, row.getWidth() - 794);
-    presetCombo.setBounds (row.removeFromLeft (comboW));
-    row.removeFromLeft (3);
-    nextPresetBtn.setBounds (row.removeFromLeft (28));
-    row.removeFromLeft (6);
-    saveBtn.setBounds (row.removeFromLeft (64));
-    row.removeFromLeft (4);
-    initBtn.setBounds (row.removeFromLeft (40));
-    row.removeFromLeft (14);
-
-    // Right-hand output group, laid out from the right edge
-    helpBtn.setBounds (row.removeFromRight (32));
-    row.removeFromRight (10);
-    exportBtn.setBounds (row.removeFromRight (72));
+    auto row = juce::Rectangle<int> (rail + 10, 9, getWidth() - rail - 20, 30);
+    const auto place = [&row] (juce::Component& c, int w, int gap) { c.setBounds (row.removeFromLeft (w)); row.removeFromLeft (gap); };
+    place (undoBtn, 50, 4);
+    place (redoBtn, 50, 14);
+    aboutBtn.setBounds (row.removeFromRight (58));
     row.removeFromRight (4);
-    fullscreenBtn.setBounds (row.removeFromRight (82));
+    helpBtn.setBounds (row.removeFromRight (50));
     row.removeFromRight (4);
-    openOutBtn.setBounds (row.removeFromRight (92));
-    row.removeFromRight (4);
-    pinBtn.setBounds (row.removeFromRight (100));
+    exportBtn.setBounds (row.removeFromRight (104));
     row.removeFromRight (14);
-
-    searchBox.setBounds (row);
+    place (prevPresetBtn, 28, 3);
+    place (presetCombo, juce::jlimit (200, 330, row.getWidth() - 28 - 58 - 46 - 24 - 170), 3);
+    place (nextPresetBtn, 28, 6);
+    place (saveBtn, 58, 4);
+    place (initBtn, 46, 14);
+    searchBox.setBounds (row.withWidth (juce::jmin (row.getWidth(), 420)).withRightX (row.getRight()));
     if (searchResults.isVisible())
         updateSearch();
 
-    // ---- Left rail ----
-    int y = kTopBar + 34;
-    for (int i = 0; i < numPages; ++i)
-    {
-        navBtns[i].setBounds (0, y, kRail - 2, 56);
-        y += 56;
-    }
-    const auto spec = getSpectrumBounds();
-    const int macroTop = spec.getBottom() + 18 + 20;
-    const int cell = (kRail - 24) / 4;
-    for (int i = 0; i < 8; ++i)
-        macroSliders[i].setBounds (12 + (i % 4) * cell + (cell - 40) / 2, macroTop + (i / 4) * 58, 40, 40);
+    // ---- Left rail: the picture, the pages, what comes in, the macros ----
+    auto side = juce::Rectangle<int> (0, kTopBar, rail, getHeight() - kTopBar - kStatus).reduced (12, 0);
+    side.removeFromTop (12);
+    preview.setBounds (side.removeFromTop (juce::roundToInt ((float) side.getWidth() * 9.0f / 16.0f)));
+    side.removeFromTop (6);
+    auto buttons = side.removeFromTop (24);
+    openOutBtn.setBounds (buttons.removeFromLeft (76));
+    buttons.removeFromLeft (4);
+    pinBtn.setBounds (buttons.removeFromRight (56));
+    buttons.removeFromRight (4);
+    fullscreenBtn.setBounds (buttons);
+    side.removeFromTop (8);
 
-    // About button at the foot of the rail
-    aboutBtn.setBounds (12, getHeight() - kStatus - 36, kRail - 24, 28);
+    int spare = juce::jmax (0, side.getHeight() - (numPages * 40 + 24 + 40 + 26 + 2 * 56 + 6));
+    const int navExtra = juce::jmin (spare / 2, numPages * 12) / numPages;
+    spare -= navExtra * numPages;
+    for (auto& b : navBtns)
+        b.setBounds (side.removeFromTop (40 + navExtra).expanded (4, 0));
+    const int levelExtra = juce::jmin (spare * 2 / 3, 70), gap = juce::jmin (12, (spare - levelExtra) / 3);
+    side.removeFromTop (24 + gap);
+    levels.setBounds (side.removeFromTop (40 + levelExtra));
+    side.removeFromTop (26 + gap);
+    for (int i = 0; i < 8; ++i)
+        macroSliders[i].setBounds (side.getX() + (i % 4) * side.getWidth() / 4, side.getY() + (i / 4) * (56 + gap), side.getWidth() / 4, 56);
+
+    status.setBounds (0, getHeight() - kStatus, getWidth(), kStatus);
 
     // ---- Page area ----
-    auto content = juce::Rectangle<int> (kRail + 8, kTopBar + kPageHeader, getWidth() - kRail - 16,
-                                         getHeight() - kTopBar - kPageHeader - kStatus - 6);
+    const auto content = juce::Rectangle<int> (rail, kTopBar + kPageHeader, getWidth() - rail, getHeight() - kTopBar - kPageHeader - kStatus)
+                             .reduced (10, 0).withTrimmedBottom (10);
     for (auto* pg : pages)
         if (pg != nullptr) // resized() can run during construction, before the pages are registered
             pg->setBounds (content);
