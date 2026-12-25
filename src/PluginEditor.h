@@ -75,6 +75,8 @@ private:
     PresetBrowserPanel presetPanel;
     juce::Component* pages[numPages] {};
     int rail = 240; // width of the side bar
+    float scale = 1.0f; // of everything in the window
+    juce::Rectangle<int> scaledBounds() const { return { juce::roundToInt ((float) getWidth() / scale), juce::roundToInt ((float) getHeight() / scale) }; }
     int activePage = Compose;
 
     std::unique_ptr<OutputWindow> output;

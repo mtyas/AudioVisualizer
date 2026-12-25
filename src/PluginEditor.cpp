@@ -275,7 +275,7 @@ void AVEditor::updateMacroTips()
 void AVEditor::mouseDown (const juce::MouseEvent& e)
 {
     // The logo / name in the top-left corner opens the About card too
-    if (e.getPosition().x < rail && e.getPosition().y < kTopBar)
+    if (e.position.x < (float) rail * scale && e.position.y < (float) kTopBar * scale)
         showAbout();
 }
 
@@ -530,15 +530,17 @@ void AVEditor::paint (juce::Graphics& g)
 {
     using namespace avtheme;
     g.fillAll (bgDark);
+    g.addTransform (juce::AffineTransform::scale (scale));
+    const auto area = scaledBounds();
 
     // ---- Top bar and rail ----
     g.setColour (bgHeader);
-    g.fillRect (0, 0, getWidth(), kTopBar);
+    g.fillRect (0, 0, area.getWidth(), kTopBar);
     g.setColour (bgPanel);
-    g.fillRect (0, kTopBar, rail, getHeight() - kTopBar - kStatus);
+    g.fillRect (0, kTopBar, rail, area.getHeight() - kTopBar - kStatus);
     g.setColour (border);
-    g.drawHorizontalLine (kTopBar - 1, 0.0f, (float) getWidth());
-    g.drawVerticalLine (rail - 1, (float) kTopBar, (float) (getHeight() - kStatus));
+    g.drawHorizontalLine (kTopBar - 1, 0.0f, (float) area.getWidth());
+    g.drawVerticalLine (rail - 1, (float) kTopBar, (float) (area.getHeight() - kStatus));
 
     drawLogo (g, { 14.0f, 10.0f, 28.0f, 28.0f });
     g.setColour (textBright);
@@ -556,7 +558,7 @@ void AVEditor::paint (juce::Graphics& g)
     const auto& pi = pageInfo (activePage);
     const auto title = font (18.0f, true);
     const int w = juce::GlyphArrangement::getStringWidthInt (title, pi.title) + 14;
-    auto head = juce::Rectangle<int> (rail + 12, kTopBar, getWidth() - rail - 24, kPageHeader);
+    auto head = juce::Rectangle<int> (rail + 12, kTopBar, area.getWidth() - rail - 24, kPageHeader);
     g.setColour (textBright);
     g.setFont (title);
     g.drawText (pi.title, head.removeFromLeft (w), juce::Justification::centredLeft);
@@ -570,11 +572,18 @@ void AVEditor::resized()
     engine.window.width = getWidth();
     engine.window.height = getHeight();
 
+    // Beyond this size everything grows, text included
+    scale = juce::jlimit (1.0f, 2.0f, juce::jmin ((float) getWidth() / 1400.0f, (float) getHeight() / 860.0f));
+    for (auto* c : getChildren())
+        if (c != &tooltipWindow && dynamic_cast<juce::ResizableCornerComponent*> (c) == nullptr)
+            c->setTransform (juce::AffineTransform::scale (scale));
+    const int W = scaledBounds().getWidth(), H = scaledBounds().getHeight();
+
     // A bigger window means a bigger picture, as far as its height allows
-    rail = juce::jlimit (240, 480, juce::jmin (240 + (getWidth() - 1300) * 45 / 100, 240 + (getHeight() - 760) * 3 / 4));
+    rail = juce::jlimit (240, 480, juce::jmin (240 + (W - 1300) * 45 / 100, 240 + (H - 760) * 3 / 4));
 
     // ---- Top bar ----
-    auto row = juce::Rectangle<int> (rail + 10, 9, getWidth() - rail - 20, 30);
+    auto row = juce::Rectangle<int> (rail + 10, 9, W - rail - 20, 30);
     const auto place = [&row] (juce::Component& c, int w, int gap) { c.setBounds (row.removeFromLeft (w)); row.removeFromLeft (gap); };
     place (undoBtn, 50, 4);
     place (redoBtn, 50, 14);
@@ -594,7 +603,7 @@ void AVEditor::resized()
         updateSearch();
 
     // ---- Left rail: the picture, the pages, what comes in, the macros ----
-    auto side = juce::Rectangle<int> (0, kTopBar, rail, getHeight() - kTopBar - kStatus).reduced (12, 0);
+    auto side = juce::Rectangle<int> (0, kTopBar, rail, H - kTopBar - kStatus).reduced (12, 0);
     side.removeFromTop (12);
     preview.setBounds (side.removeFromTop (juce::roundToInt ((float) side.getWidth() * 9.0f / 16.0f)));
     side.removeFromTop (6);
@@ -618,10 +627,10 @@ void AVEditor::resized()
     for (int i = 0; i < 8; ++i)
         macroSliders[i].setBounds (side.getX() + (i % 4) * side.getWidth() / 4, side.getY() + (i / 4) * (56 + gap), side.getWidth() / 4, 56);
 
-    status.setBounds (0, getHeight() - kStatus, getWidth(), kStatus);
+    status.setBounds (0, H - kStatus, W, kStatus);
 
     // ---- Page area ----
-    const auto content = juce::Rectangle<int> (rail, kTopBar + kPageHeader, getWidth() - rail, getHeight() - kTopBar - kPageHeader - kStatus)
+    const auto content = juce::Rectangle<int> (rail, kTopBar + kPageHeader, W - rail, H - kTopBar - kPageHeader - kStatus)
                              .reduced (10, 0).withTrimmedBottom (10);
     for (auto* pg : pages)
         if (pg != nullptr) // resized() can run during construction, before the pages are registered
