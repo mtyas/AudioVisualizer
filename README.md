@@ -5,7 +5,7 @@
 
 ![banner](docs/img/banner.jpg)
 
-[![Version](https://img.shields.io/badge/version-0.77-40d9ee)](../../releases/latest)
+[![Version](https://img.shields.io/badge/version-0.78-40d9ee)](../../releases/latest)
 [![Build](https://github.com/mtyas/AudioVisualizer/actions/workflows/build.yml/badge.svg)](../../actions/workflows/build.yml)
 ![Platforms](https://img.shields.io/badge/Windows%20%7C%20macOS%20%7C%20Linux-a98bfb)
 ![Formats](https://img.shields.io/badge/VST3%20%7C%20CLAP%20%7C%20AU%20%7C%20Standalone-36d39b)
@@ -47,7 +47,7 @@ flowchart LR
 |---|---|---|
 | 1️⃣ | **Compose** | Stack layers: 3D scenes, shaders, spectrum analyzers, gradients, video, webcam, text |
 | 2️⃣ | **Style** | Feedback, bloom, kaleidoscope, twirl, glitch, grain, duotone, colour grade |
-| 3️⃣ | **Animate** | Envelopes, LFOs, chaos, sequencers and the modulation matrix |
+| 3️⃣ | **Animate** | Envelopes, LFOs and sequencers you draw with the mouse, chaos, and the list of what moves what |
 | 4️⃣ | **Patch** | Node graph with remap, smooth, math, script and WASM nodes *(advanced)* |
 | 5️⃣ | **Library** | Browse, save, import and export presets |
 
@@ -85,6 +85,7 @@ flowchart LR
 - 🥁 **Plays along without a DAW tempo:** it finds the beat and the key of the music, and the clocks can follow
 - 💡 **OSC and lights:** talk to TouchDesigner, Resolume or a phone over OSC, and drive DMX lights over Art-Net
 - 🎚️ **Modulate anything:** right-click any slider and pick a source. There are **130+ sources**: the beat, key and notes heard in the music, audio levels and spectrum bands, kick / snare / hat triggers, MIDI (including aftertouch and mod wheel), tempo clocks, noise, LFOs, chaos attractors, sequencers, webcam hand / head tracking, mouse position…
+- 🖐️ **Grab the picture:** the live picture in the main window can be dragged, to turn the camera or move the text, and envelopes, LFOs, steps and filter are edited right on their curves
 - 🔍 **Find any setting** with `Ctrl+F`, undo / redo everything, tooltips everywhere
 
   ![Search](docs/img/ui_search.png)

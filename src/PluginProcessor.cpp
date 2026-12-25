@@ -108,6 +108,12 @@ void AVProcessor::getStateInformation (juce::MemoryBlock& dest)
     state.getDynamicObject()->setProperty ("programChanges", engine.programChanges.load());
     state.getDynamicObject()->setProperty ("followMusic", engine.followMusic.load());
     state.getDynamicObject()->setProperty ("remote", engine.remote.getSettings().toVar());
+    auto* window = new juce::DynamicObject();
+    window->setProperty ("width", engine.window.width);
+    window->setProperty ("height", engine.window.height);
+    window->setProperty ("page", engine.window.page);
+    window->setProperty ("preview", engine.window.preview);
+    state.getDynamicObject()->setProperty ("window", juce::var (window));
     const auto s = juce::JSON::toString (state, true);
     dest.append (s.toRawUTF8(), s.getNumBytesAsUTF8());
 }
@@ -119,6 +125,13 @@ void AVProcessor::setStateInformation (const void* data, int size)
     engine.programChanges = (bool) v.getProperty ("programChanges", false);
     engine.followMusic = (bool) v.getProperty ("followMusic", false);
     engine.remote.setSettings (RemoteSettings::fromVar (v.getProperty ("remote", {})));
+    if (const auto w = v.getProperty ("window", {}); w.isObject())
+    {
+        engine.window.width = (int) w.getProperty ("width", 0);
+        engine.window.height = (int) w.getProperty ("height", 0);
+        engine.window.page = (int) w.getProperty ("page", 0);
+        engine.window.preview = (bool) w.getProperty ("preview", true);
+    }
     macros.hostHasLoadedState();
 }
 

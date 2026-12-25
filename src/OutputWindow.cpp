@@ -12,6 +12,7 @@ OutputWindow::OutputWindow (Engine& e)
     setWantsKeyboardFocus (true);
 
     context.setOpenGLVersionRequired (juce::OpenGLContext::openGL3_2);
+    renderer.setPreview (Renderer::Preview::copy);
     context.setRenderer (&renderer);
     context.setContinuousRepainting (true);
     context.setComponentPaintingEnabled (false);

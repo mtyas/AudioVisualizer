@@ -10,6 +10,7 @@
 #include "../presets/PresetManager.h"
 #include "../remote/Remote.h"
 #include <juce_data_structures/juce_data_structures.h>
+#include <juce_graphics/juce_graphics.h>
 #include <atomic>
 #include <functional>
 #include <utility>
@@ -207,7 +208,35 @@ public:
         undoManager.perform (new StateTransaction (*this, std::move (before), std::move (after), actionName));
     }
 
+    // One undo step for a whole drag: beginEdit() when it starts, endEdit() when it is let go
+    void beginEdit()
+    {
+        if (! editing)
+            beforeEdit = saveFullState();
+        editing = true;
+    }
+    void endEdit (const juce::String& actionName)
+    {
+        if (! std::exchange (editing, false))
+            return;
+        auto before = std::exchange (beforeEdit, juce::var());
+        auto after = saveFullState();
+        if (juce::JSON::toString (before, true) == juce::JSON::toString (after, true))
+            return;
+        undoManager.beginNewTransaction (actionName);
+        undoManager.perform (new StateTransaction (*this, std::move (before), std::move (after), actionName));
+    }
+
+    // The latest picture, small, for the main window
+    struct Preview { juce::CriticalSection lock; juce::Image image; std::atomic<int> version { 0 };     std::atomic<bool> large { false }; // the pane is big enough to deserve more detail
+    } preview;
+
+    // How the window was left. Belongs to the project, not to a preset
+    struct WindowState { int width = 0, height = 0, page = 0; bool preview = true; } window;
+
 private:
+    juce::var beforeEdit;
+    bool editing = false;
     mutable juce::CriticalSection lock;
     juce::String shaderPath, modelPath, status { "Ready" };
 };

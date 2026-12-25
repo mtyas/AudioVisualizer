@@ -171,34 +171,34 @@ void VisualState::registerLayerParams (int layerId, LayerType t, const juce::Str
 void VisualState::registerPost()
 {
     // ---- Post-processing & master compositor ----
-    addParam ("post.feedback",       "Feedback Amount",   "Post FX", 0.0f, 0.98f, 0.72f);
-    addParam ("post.feedbackZoom",   "Feedback Zoom",     "Post FX", -0.1f, 0.1f, 0.012f);
-    addParam ("post.feedbackRotate", "Feedback Spin",     "Post FX", -0.15f, 0.15f, 0.004f);
-    addParam ("post.bloom",          "Bloom Intensity",   "Post FX", 0.0f, 3.0f, 0.75f);
-    addParam ("post.threshold",      "Bloom Threshold",   "Post FX", 0.1f, 2.0f, 0.75f);
-    addParam ("post.kaleidoscope",   "Kaleidoscope Sides","Post FX", 0.0f, 16.0f, 0.0f, 1.0f);
-    addParam ("post.mirrorQuad",     "Quad Mirror",       "Post FX", 0.0f, 1.0f, 0.0f, 1.0f);
-    addParam ("post.rgbSplit",       "Chromatic RGB Split","Post FX", 0.0f, 1.0f, 0.08f);
-    addParam ("post.glitch",         "Digital Glitch",    "Post FX", 0.0f, 1.0f, 0.0f);
-    addParam ("post.pixelate",       "Pixelate / Mosaic", "Post FX", 0.0f, 1.0f, 0.0f);
-    addParam ("post.scanlines",      "CRT Scanlines",     "Post FX", 0.0f, 1.0f, 0.0f);
+    addParam ("post.feedback",       "Feedback mix", "Post FX", 0.0f, 0.98f, 0.72f);
+    addParam ("post.feedbackZoom",   "Feedback zoom", "Post FX", -0.1f, 0.1f, 0.012f);
+    addParam ("post.feedbackRotate", "Feedback spin", "Post FX", -0.15f, 0.15f, 0.004f);
+    addParam ("post.bloom",          "Bloom glow", "Post FX", 0.0f, 3.0f, 0.75f);
+    addParam ("post.threshold",      "Bloom threshold", "Post FX", 0.1f, 2.0f, 0.75f);
+    addParam ("post.kaleidoscope",   "Kaleido sides", "Post FX", 0.0f, 16.0f, 0.0f, 1.0f);
+    addParam ("post.mirrorQuad",     "Quad mirror", "Post FX", 0.0f, 1.0f, 0.0f, 1.0f);
+    addParam ("post.rgbSplit",       "Chromatic split", "Post FX", 0.0f, 1.0f, 0.08f);
+    addParam ("post.glitch",         "Digital glitch", "Post FX", 0.0f, 1.0f, 0.0f);
+    addParam ("post.pixelate",       "Pixel mosaic", "Post FX", 0.0f, 1.0f, 0.0f);
+    addParam ("post.scanlines",      "CRT scanlines", "Post FX", 0.0f, 1.0f, 0.0f);
     addParam ("post.vignette",       "Vignette",          "Post FX", 0.0f, 1.0f, 0.25f);
-    addParam ("post.hueShift",       "Master Hue Shift",  "Post FX", 0.0f, 1.0f, 0.0f);
-    addParam ("post.saturation",     "Master Saturation", "Post FX", 0.0f, 2.0f, 1.1f);
-    addParam ("post.contrast",       "Master Contrast",   "Post FX", 0.5f, 2.5f, 1.05f);
-    addParam ("post.strobe",         "White/Inv Strobe",  "Post FX", 0.0f, 1.0f, 0.0f);
-    addParam ("post.tonemap",        "ACES Tonemap",      "Post FX", 0.0f, 1.0f, 1.0f, 1.0f);
-    addParam ("post.masterDimmer",   "Master Output",     "Post FX", 0.0f, 1.5f, 1.0f);
-    addParam ("post.twirl",          "Twirl / Swirl",     "Post FX", -1.0f, 1.0f, 0.0f);
-    addParam ("post.ripple",         "Ripple Warp",       "Post FX", 0.0f, 1.0f, 0.0f);
-    addParam ("post.zoomBlur",       "Zoom Blur",         "Post FX", 0.0f, 1.0f, 0.0f);
-    addParam ("post.grain",          "Film Grain",        "Post FX", 0.0f, 1.0f, 0.0f);
-    addParam ("post.posterize",      "Posterize Colours", "Post FX", 0.0f, 1.0f, 0.0f);
-    addParam ("post.duotone",        "Duotone Mix",       "Post FX", 0.0f, 1.0f, 0.0f);
-    addParam ("post.duoHueA",        "Duotone Shadow Hue","Post FX", 0.0f, 1.0f, 0.62f);
-    addParam ("post.duoHueB",        "Duotone Light Hue", "Post FX", 0.0f, 1.0f, 0.06f);
+    addParam ("post.hueShift",       "Hue rotate", "Post FX", 0.0f, 1.0f, 0.0f);
+    addParam ("post.saturation",     "Saturation", "Post FX", 0.0f, 2.0f, 1.1f);
+    addParam ("post.contrast",       "Contrast", "Post FX", 0.5f, 2.5f, 1.05f);
+    addParam ("post.strobe",         "Invert strobe", "Post FX", 0.0f, 1.0f, 0.0f);
+    addParam ("post.tonemap",        "ACES tonemap", "Post FX", 0.0f, 1.0f, 1.0f, 1.0f);
+    addParam ("post.masterDimmer",   "Master output", "Post FX", 0.0f, 1.5f, 1.0f);
+    addParam ("post.twirl",          "Twirl / swirl", "Post FX", -1.0f, 1.0f, 0.0f);
+    addParam ("post.ripple",         "Ripple warp", "Post FX", 0.0f, 1.0f, 0.0f);
+    addParam ("post.zoomBlur",       "Zoom blur", "Post FX", 0.0f, 1.0f, 0.0f);
+    addParam ("post.grain",          "Film grain", "Post FX", 0.0f, 1.0f, 0.0f);
+    addParam ("post.posterize",      "Posterize colours", "Post FX", 0.0f, 1.0f, 0.0f);
+    addParam ("post.duotone",        "Duotone mix", "Post FX", 0.0f, 1.0f, 0.0f);
+    addParam ("post.duoHueA",        "Duotone shadow hue", "Post FX", 0.0f, 1.0f, 0.62f);
+    addParam ("post.duoHueB",        "Duotone highlight hue", "Post FX", 0.0f, 1.0f, 0.06f);
 
-    addParam ("global.speed",        "Animation Speed",   "Global", 0.0f, 4.0f, 1.0f);
+    addParam ("global.speed",        "Animation speed",   "Global", 0.0f, 4.0f, 1.0f);
 }
 
 void VisualState::addParam (const juce::String& id, const juce::String& name, const juce::String& cat,

@@ -22,7 +22,10 @@ public:
 
     // Video export: every renderOpenGL() makes the next frame at this size and time step into a texture
     void setOffline (int w, int h, double secondsPerFrame, bool transparent) { offlineW = w; offlineH = h; offlineDt = secondsPerFrame; keepAlpha = transparent; }
-    void readOutput (uint8_t* bgra) const;                       // bottom row first
+    // Small picture for the main window: next to the full one, or on its own without drawing to the screen
+    enum class Preview { none, copy, only };
+    void setPreview (Preview p) { preview = p; }
+    void readOutput (uint8_t* bgra) const;                       // bottom row first; with a pack buffer bound, an offset into it
     void drawOutput (int x, int y, int w, int h);                // on screen, keeping its shape
 
 private:
@@ -52,6 +55,7 @@ private:
     void drawFullscreen();
     void updateCameraAndVideo (float dt, float speed, float inPt, float outPt, bool rev, bool tempoSync, float syncBeats, float stutter);
 
+    int previewW = 432, previewH = 243;
     static constexpr int kLoopW = 320, kLoopH = 180, kLoopFrames = 120;
     unsigned int camTex = 0, loopTex = 0, loopFbo = 0, vidFileTex = 0;
     int camW = 0, camH = 0, vidW = 0, vidH = 0, lastVidFrameIdx = -1;
@@ -103,7 +107,13 @@ private:
     static constexpr int kNumMeshes = 12, kGltfMesh = 11;
     std::array<GpuMesh, kNumMeshes> meshes; // see makeMeshes(): 0 Sphere .. 10 Disc, 11 = glTF
     Fbo layerFbo, canvas[2], feedback[2], bloom[2];
-    Fbo output; // video export only
+    Fbo output; // video export and the small picture
+    void sendPreview();
+    // The picture comes back from the graphics card one frame late, so nothing has to wait for it
+    struct Readback { unsigned int buffer = 0; int w = 0, h = 0; bool filled = false; } readbacks[2];
+    int readbackAt = 0;
+    Preview preview = Preview::none;
+    double lastPreview = 0.0;
     int offlineW = 0, offlineH = 0;
     double offlineDt = 0.0;
     bool keepAlpha = false;

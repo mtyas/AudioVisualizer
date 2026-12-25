@@ -4,6 +4,7 @@
 #include "ui/Theme.h"
 #include "ui/Widgets.h"
 #include "ui/Shell.h"
+#include "ui/Preview.h"
 #include "ui/LayersAndEffectsPanel.h"
 #include "ui/NodeGraphEditor.h"
 #include "ui/ModulationStudio.h"
@@ -36,8 +37,8 @@ private:
     void updateSearch();
     void pickSearchResult (const SearchEntry&);
     void closeSearch();
-    juce::Rectangle<int> getSpectrumBounds() const;
-    juce::Rectangle<int> getStatusBounds() const;
+    void showMacroMenu (int macro);
+    void updateMacroTips();
 
     AVProcessor& proc;
     Engine& engine;
@@ -56,12 +57,15 @@ private:
     SearchField searchBox;
     SearchResultsList searchResults;
     std::vector<SearchEntry> searchIndex;
-    juce::TextButton aboutBtn { "About & support" };
-    juce::TextButton pinBtn { "Always on top" }, openOutBtn { "Open Output" }, fullscreenBtn { "Fullscreen" }, exportBtn { "Export..." }, helpBtn { "?" };
+    juce::TextButton aboutBtn { "About" };
+    juce::TextButton pinBtn { "On top" }, openOutBtn { "Window" }, fullscreenBtn { "Full screen" }, exportBtn { "Export video..." }, helpBtn { "Help" };
 
     // Left rail
     NavButton navBtns[numPages];
-    juce::Slider macroSliders[8];
+    PreviewPane preview;
+    LevelsView levels;
+    StatusBar status;
+    ParamSlider macroSliders[8];
 
     // Pages
     LayersStudioPanel layersPanel;
@@ -70,6 +74,9 @@ private:
     NodeGraphPanel graphPanel;
     PresetBrowserPanel presetPanel;
     juce::Component* pages[numPages] {};
+    int rail = 240; // width of the side bar
+    float scale = 1.0f; // of everything in the window
+    juce::Rectangle<int> scaledBounds() const { return { juce::roundToInt ((float) getWidth() / scale), juce::roundToInt ((float) getHeight() / scale) }; }
     int activePage = Compose;
 
     std::unique_ptr<OutputWindow> output;
