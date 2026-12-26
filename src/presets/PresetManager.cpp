@@ -1,6 +1,16 @@
 #include "PresetManager.h"
 #include "../core/Engine.h"
 
+/** Moves a file to the bin. On Linux, JUCE does so only if there is a bin, and an account that never threw anything away has none yet */
+static bool moveToBin(const juce::File& file)
+{
+   #if JUCE_LINUX
+    if (! juce::File("~/.Trash").isDirectory())
+        juce::File("~/.local/share/Trash/files").createDirectory();
+   #endif
+    return file.moveToTrash();
+}
+
 namespace
 {
 struct ParamKV { const char* id; float val; };
@@ -96,7 +106,7 @@ bool PresetManager::deleteUserPreset (int index)
     if (! juce::isPositiveAndBelow (index, (int) presets.size()) || presets[(size_t) index].isFactory)
         return false;
     const auto p = presets[(size_t) index];
-    if (! p.file.moveToTrash())
+    if (! moveToBin(p.file))
         return false;
     favourites.rename (p.key(), {});
     recent.rename (p.key(), {});
