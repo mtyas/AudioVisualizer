@@ -1,7 +1,7 @@
 <div align="center">
 
 # 📖 AudioVisualizer manual
-### version 0.78 · by [mtyas](https://mtyas.com)
+### version 0.79 · by [mtyas](https://mtyas.com)
 
 ![banner](img/banner.jpg)
 
