@@ -44,19 +44,100 @@ void PresetManager::loadPreset (int index)
     {
         engine.loadFullState (p.stateData);
     });
+    if (group != lastUsed) // stepping through those leaves their order alone
+        recent.toFront (presets[(size_t) index].key());
     engine.setStatus ("Loaded preset: " + p.name + " [" + p.category + "]");
 }
 
-void PresetManager::nextPreset()
+std::vector<int> PresetManager::listed (const juce::String& g) const
 {
-    if (! presets.empty())
-        loadPreset ((currentIndex + 1) % (int) presets.size());
+    std::vector<int> out;
+    if (g == lastUsed)
+    {
+        for (const auto& key : recent.get())
+            for (int i = 0; i < (int) presets.size(); ++i)
+                if (presets[(size_t) i].key() == key) { out.push_back (i); break; }
+        return out;
+    }
+    for (int i = 0; i < (int) presets.size(); ++i)
+    {
+        const auto& p = presets[(size_t) i];
+        if (g == everything || (g == favouriteOnes ? isFavourite (i) : g == ownOnes ? ! p.isFactory : p.category == g))
+            out.push_back (i);
+    }
+    return out;
 }
 
-void PresetManager::prevPreset()
+juce::StringArray PresetManager::getCategories() const
 {
-    if (! presets.empty())
-        loadPreset ((currentIndex - 1 + (int) presets.size()) % (int) presets.size());
+    juce::StringArray out;
+    for (const auto& p : presets)
+        out.addIfNotAlreadyThere (p.category);
+    return out;
+}
+
+void PresetManager::step (int direction)
+{
+    const auto shown = listed (group);
+    loadPreset (PresetKeys::step (shown.empty() ? listed (everything) : shown, currentIndex, direction));
+}
+
+void PresetManager::nextPreset() { step (1); }
+void PresetManager::prevPreset() { step (-1); }
+
+void PresetManager::randomPreset()
+{
+    const auto shown = listed (group);
+    loadPreset (PresetKeys::random (shown.empty() ? listed (everything) : shown, currentIndex));
+}
+
+bool PresetManager::deleteUserPreset (int index)
+{
+    if (! juce::isPositiveAndBelow (index, (int) presets.size()) || presets[(size_t) index].isFactory)
+        return false;
+    const auto p = presets[(size_t) index];
+    if (! p.file.moveToTrash())
+        return false;
+    favourites.rename (p.key(), {});
+    recent.rename (p.key(), {});
+    refreshUserPresets();
+    engine.setStatus ("Moved to the bin: " + p.name);
+    return true;
+}
+
+bool PresetManager::renameUserPreset (int index, const juce::String& name, const juce::String& category,
+                                      const juce::String& tags, const juce::String& description)
+{
+    if (! juce::isPositiveAndBelow (index, (int) presets.size()) || presets[(size_t) index].isFactory || name.trim().isEmpty())
+        return false;
+    const auto old = presets[(size_t) index];
+    const auto file = old.file.getFileNameWithoutExtension() == juce::File::createLegalFileName (name.trim()) ? old.file : fileFor (name);
+    if (file != old.file && file.existsAsFile())
+        return false;
+    auto* o = old.stateData.getDynamicObject();
+    if (o == nullptr)
+        return false;
+    PresetEntry now = old;
+    now.name = name.trim();
+    now.category = category.trim().isEmpty() ? juce::String ("User") : category.trim();
+    o->setProperty ("presetName", now.name);
+    o->setProperty ("presetCategory", now.category);
+    o->setProperty ("presetTags", tags);
+    o->setProperty ("presetDescription", description);
+    if (! file.replaceWithText (juce::JSON::toString (old.stateData, true)))
+        return false;
+    if (file != old.file)
+        old.file.deleteFile();
+    favourites.rename (old.key(), now.key());
+    recent.rename (old.key(), now.key());
+    const bool wasCurrent = index == currentIndex;
+    refreshUserPresets();
+    if (wasCurrent)
+        for (int i = 0; i < (int) presets.size(); ++i)
+            if (presets[(size_t) i].file == file)
+                currentIndex = i;
+    engine.setStatus ("Changed preset: " + now.name);
+    return true;
 }
 
 bool PresetManager::saveUserPreset (const juce::String& name, const juce::String& category,
@@ -75,29 +156,35 @@ bool PresetManager::saveUserPreset (const juce::String& name, const juce::String
         o->setProperty ("presetDescription", description);
     }
 
-    const auto safeName = juce::File::createLegalFileName (name.trim()) + ".avpreset";
-    const auto file = getUserPresetsFolder().getChildFile (safeName);
+    const auto file = fileFor (name);
     if (! file.replaceWithText (juce::JSON::toString (state, true)))
         return false;
 
     refreshUserPresets();
     for (int i = 0; i < (int) presets.size(); ++i)
         if (presets[(size_t) i].file == file)
+        {
             currentIndex = i;
+            recent.toFront (presets[(size_t) i].key());
+        }
     engine.setStatus ("Saved preset: " + name);
     return true;
 }
 
 void PresetManager::refreshUserPresets()
 {
+    favourites.read(); // another window may have changed them
+    recent.read();
+    const auto current = juce::isPositiveAndBelow (currentIndex, (int) presets.size()) ? presets[(size_t) currentIndex].key() : juce::String();
     presets.erase (std::remove_if (presets.begin(), presets.end(),
                                    [] (const PresetEntry& p) { return ! p.isFactory; }),
                    presets.end());
 
     const auto folder = getUserPresetsFolder();
-    for (const auto& entry : juce::RangedDirectoryIterator (folder, false, "*.avpreset;*.json"))
+    auto files = folder.findChildFiles (juce::File::findFiles, false, "*.avpreset;*.json");
+    files.sort(); // so that a preset's number doesn't depend on the disk
+    for (const auto& f : files)
     {
-        const auto f = entry.getFile();
         const auto v = juce::JSON::parse (f);
         if (! v.isObject())
             continue;
@@ -112,6 +199,10 @@ void PresetManager::refreshUserPresets()
         pe.stateData   = v;
         presets.push_back (std::move (pe));
     }
+    currentIndex = juce::jmin (currentIndex, (int) presets.size() - 1);
+    for (int i = 0; i < (int) presets.size(); ++i)
+        if (presets[(size_t) i].key() == current)
+            currentIndex = i;
 }
 
 void PresetManager::buildFactoryPresets()

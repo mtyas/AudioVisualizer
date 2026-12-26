@@ -3,6 +3,7 @@
 #include "VideoExportTests.h"
 #include "MusicTests.h"
 #include "RemoteTests.h"
+#include "PresetTests.h"
 #include <iostream>
 
 static int failures = 0;
@@ -36,6 +37,7 @@ int main (int argc, char** argv)
     video.testRecorder();
     MusicTests { [] (bool ok, const juce::String& what) { check (ok, what.toRawUTF8()); } }.run();
     RemoteTests { [] (bool ok, const juce::String& what) { check (ok, what.toRawUTF8()); } }.run();
+    PresetTests { [] (bool ok, const juce::String& what) { check (ok, what.toRawUTF8()); } }.run();
     AVProcessor plugin;
     FakeHost host;
     plugin.addListener (&host);

@@ -300,8 +300,13 @@ void AVEditor::rebuildPresetCombo()
 {
     presetCombo.clear (juce::dontSendNotification);
     const auto& list = engine.presets.getPresets();
-    for (int i = 0; i < (int) list.size(); ++i)
-        presetCombo.addItem (list[(size_t) i].name, i + 1);
+    for (const auto& category : engine.presets.getCategories())
+    {
+        presetCombo.addSectionHeading (category);
+        for (int i = 0; i < (int) list.size(); ++i)
+            if (list[(size_t) i].category == category)
+                presetCombo.addItem (list[(size_t) i].name, i + 1);
+    }
     presetCombo.setSelectedId (engine.presets.getCurrentIndex() + 1, juce::dontSendNotification);
 }
 
