@@ -322,7 +322,7 @@ public:
        #ifdef JucePlugin_VersionString
         const juce::String version (JucePlugin_VersionString);
        #else
-        const juce::String version ("0.78");
+        const juce::String version ("0.79");
        #endif
         g.drawText ("Version " + version, text.removeFromTop (18), juce::Justification::centredLeft);
 

@@ -1,7 +1,7 @@
 <div align="center">
 
 # 📖 AudioVisualizer manual
-### version 0.78 · by [mtyas](https://mtyas.com)
+### version 0.79 · by [mtyas](https://mtyas.com)
 
 ![banner](img/banner.jpg)
 
@@ -315,7 +315,8 @@ For behaviour the *What moves what* list can't express. Drag from a node's outpu
 ![Library page](img/ui_library.png)
 
 - **42 factory presets** in categories (3D & Geometry, Shaders & 2D, Webcam & Interactive, Live Looper & Glitch, Text & VJ, Chaos & Generative, MIDI Performance). Search by name or tag.
-- **Save…**, or **Save as my own** on this page, stores your own preset (name, category, tags, description) in `Documents/AudioVisualizer/Presets` as `.avpreset`.
+- **Click** a preset to load it, its **star** to keep it under **Favourites**. **Last used** and **Your presets** have their own groups, and so does every category you make up. **Random** loads any preset of the chosen group, and `<` `>` (and the OSC messages) stay in it.
+- **Save…**, or **Save as my own** on this page, stores your own preset (name, category, tags, description) in `Documents/AudioVisualizer/Presets` as `.avpreset`. **Change details** renames it or moves it to another category; **Delete** moves it to the bin.
 - **Export / Import** a single preset file to share it.
 - **MIDI program changes pick presets** (off by default, saved with your project): switch looks at exact places in your song. Program 1 is the first preset in the full list; your own come after the factory ones and show their number.
 - A preset stores **everything**: layers and their kinds, settings, text and fonts, effects, modulation, node graph and shader code.
